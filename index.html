@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- ============================================================================
+ SIG FIG SLICE!  ·  ItsDrDan  ·  CHEM 3A • 1A  ·  measurement arcade game (original design)
+ Measured numbers fly up in arcs. A target sits on top ("Slice 3 sig figs", "estimated digit in the hundredths
+ place"). Swipe (or tap) only the ones that match. A wrong slice, or a right one you let fall, freezes the game with
+ the reason (leading zeros never count; the zero after a decimal point counts …). Later waves are one-question bursts:
+ the right answer and its real traps fly up together (rounding, × ÷ fewest sig figs, + − fewest decimal places,
+ reading a ruler / graduated cylinder / thermometer, metric prefixes).
+ Modes: 🎓 Slice School (8 lessons) → ✂️ Slice Levels (19, 3 stars) → ⚡ Slice Rush (3 lives) and 📝 Skill Check
+ (10 questions; 🔁 missed ones come back). Version 1.0 (2026-12-16).
+ Built from game-template.html; structure modeled on Salt Mine! (CORE block checked in Node by tools/check.js).
+ Reused: Sig Fig Sleuth's number engine, mistake reasons and Dr. Dan's trailing-zero rule (no decimal point →
+ trailing zeros are placeholders); Prefix Power-Up's prefix table; methods.v1.js meas.* cards; calc.v1.js.
+ Shared pieces: chemparse, tour.v2, calc.v1, track, present, icons, embed, party, methods.v1.
+ Deep links: ?course=3A|1A&mode=learn|levels|rush|check&level=N  (?mute=1 for silent tests)
+============================================================================ -->
+<title>Sig Fig Slice! • ItsDrDan • CHEM 3A • 1A</title>
+<meta property="og:title" content="Sig Fig Slice! Measurement &amp; Significant Figures">
+<meta property="og:description" content="Slice the measurements that match: sig figs, the estimated digit, rounding, math rules, reading glassware and metric prefixes. A CHEM 3A and 1A study game by Dr. Dan.">
+<meta property="og:image" content="https://itsdrdan.github.io/sigfigslice/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<script src="https://itsdrdan.github.io/games/brand/chemparse.v2.js"></script>
+<script src="https://itsdrdan.github.io/games/brand/tour.v2.js"></script>
+<script src="https://itsdrdan.github.io/games/brand/calc.v1.js"></script>
+<script src="https://itsdrdan.github.io/games/track.js" defer></script>
+<script src="../finalexam/assets/present.js" defer></script>
+<script src="https://itsdrdan.github.io/games/brand/icons.js" defer></script>
+<script src="https://itsdrdan.github.io/games/brand/embed.js" defer></script>
+<script src="https://itsdrdan.github.io/games/brand/party.v1.js" defer></script>
+<script src="https://itsdrdan.github.io/games/brand/methods.v1.js" defer></script>
+<style>
+:root{--ink:#22313b;--muted:#5c6a75;--line:#e4dfd3;--card:#fffefa;--blue:#4a9fd6}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.45;min-height:100vh;
+ background:radial-gradient(circle at 8% -5%,#dff0ff 0,transparent 38%),radial-gradient(circle at 95% 5%,#ffe6df 0,transparent 34%),linear-gradient(120deg,#f3faff,#fffaf2 50%,#fff3f1);background-attachment:fixed}
+button,input,select{font:inherit;color:inherit}.hidden{display:none!important}
+html{touch-action:manipulation}
+button{-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.app{max-width:1280px;margin:0 auto;padding:14px 14px 40px}
+.card{background:var(--card);border:1px solid #dfe8ef;border-radius:22px;box-shadow:0 8px 22px #2a5a7a10;padding:18px}
+.hero{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 26px;border-radius:24px;border:1px solid #d9e6f1;background:linear-gradient(115deg,#fff,#f0f8ff 55%,#fff1ee);box-shadow:0 12px 30px #2a5a7a14}
+.badge{display:inline-block;background:#fff;border:1px solid #e3dccd;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:800}
+.hero h1{margin:6px 0 4px;font-size:clamp(30px,4.2vw,46px);line-height:1.08;font-weight:900;letter-spacing:-.02em}
+.hero h1 .a{color:#e0675a}.hero h1 .b{background:linear-gradient(90deg,#2f8fd0,#43b6a8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.subtitle{margin:0;color:var(--muted);font-size:15.5px}
+.logo{width:96px;flex:0 0 96px}.logo svg,.logo img{display:block;width:100%;height:auto}.logo img+svg{display:none}
+.course{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.course button{min-height:44px;padding:6px 14px;border-radius:999px;border:2px solid #cfdbe6;background:#fff;font-weight:900;cursor:pointer}
+.course button.on{background:#263840;color:#fff;border-color:#263840}
+/* modes */
+.modes>.dd-group,.modes>.dd-mgroup>.dd-group{grid-column:1/-1;margin:6px 0 0}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}
+.mode{cursor:pointer;text-align:left;border:2px solid var(--ma);border-bottom-width:5px;border-radius:16px;background:linear-gradient(145deg,#ffffffa6,var(--mb));padding:10px 12px;display:grid;grid-template-columns:44px 1fr;column-gap:10px;align-items:center;min-height:64px;box-shadow:0 4px 12px #2634400d;transition:transform .15s,box-shadow .15s}
+.mode:hover{transform:translateY(-3px);box-shadow:0 10px 20px #26344018}
+.mode.on{outline:3px solid var(--ma);outline-offset:3px}
+.mode .ic{grid-row:span 2;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--ma);color:#fff;font-size:22px}
+.mode .ic img{width:52px;height:52px;margin:-5px;display:block}
+.mode b{font-size:17px;line-height:1.2}.mode small{font-size:12px;color:#4c5a65;font-weight:600}
+/* layout */
+.main{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-areas:"card ref" "card jour" "card vid";gap:14px;align-items:start;margin-top:10px}
+#practice{grid-area:card;position:relative;overflow:hidden}#refPanel{grid-area:ref}#journey{grid-area:jour}#videoPanel{grid-area:vid}
+#practice:before{content:'';position:absolute;left:0;right:0;top:0;height:6px;background:linear-gradient(90deg,#e0675a,#f7c968,#43b6a8,#2f8fd0,#ad8cce)}
+.toprow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.toprow h2{margin:0;font-size:25px;font-weight:900;flex:1 1 auto;line-height:1.15}
+.dd-btn-quiet[aria-pressed=false]{opacity:.6}
+.stat{display:inline-flex;flex-direction:column;align-items:center;min-width:70px;padding:5px 10px;border-radius:14px;line-height:1.05}
+.stat b{font-size:21px;font-weight:900}.stat small{font-size:11.5px;font-weight:800;color:#4c5a65}
+.s1{background:#e5f6ea}.s2{background:#fff1d1}.s3{background:#fdecea}.pop b{animation:pop .45s}@keyframes pop{40%{transform:scale(1.35)}}
+.hud{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;margin:10px 0 8px}
+.goal{flex:1 1 230px;display:flex;align-items:center;gap:8px;background:#f2f8ff;border:2px solid #cfe2f3;border-radius:14px;padding:6px 12px;font-weight:800;font-size:15px;min-height:48px}
+.goal .gp{margin-left:auto;background:#fff;border-radius:999px;padding:2px 10px;border:1px solid #cfe2f3;white-space:nowrap}
+.lvrow{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 6px;margin:6px 0 0;scrollbar-width:thin}
+.lv{flex:0 0 auto;min-width:46px;min-height:46px;border-radius:12px;border:2px solid #d8d1c2;background:#fff;font-weight:900;cursor:pointer;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;padding:3px 6px}
+.lv small{font-size:10.5px;color:#c9962b;letter-spacing:-.5px}
+.lv.on{background:#263840;color:#fff;border-color:#263840}.lv.on small{color:#f7c968}
+/* play area */
+.play{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+@media(min-width:1100px){.play{grid-template-columns:minmax(0,560px) minmax(0,1fr);align-items:start}}
+.stagecol{min-width:0;max-width:600px;width:100%;margin:0 auto}
+/* fixed height: the stage must never move under a finger while the target text changes */
+.target{height:76px;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:6px 14px;border-radius:16px 16px 0 0;background:linear-gradient(90deg,#263840,#2f4a5a);color:#fff;overflow:hidden}
+.target .tq{font-size:19px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.target .tq b{color:#ffd76a}
+.target .th{font-size:13.5px;font-weight:600;color:#cfe6f5;line-height:1.25;max-height:34px;overflow:hidden}
+.target.flash{animation:tflash .7s}@keyframes tflash{30%{background:linear-gradient(90deg,#3d7a5a,#2f6a8a)}}
+.stagewrap{position:relative;width:100%}
+#stage{display:block;width:100%;border-radius:0 0 18px 18px;background:#16222c;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:crosshair}
+.ov{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:10px;background:#101820b8;border-radius:0 0 18px 18px}
+.ov.low{align-items:flex-end;background:#10182070}
+.ov .box{background:#fffefa;border-radius:18px;padding:14px 16px;max-width:460px;width:100%;max-height:100%;overflow:auto;box-shadow:0 10px 30px #0005;text-align:center}
+.ov h3{margin:2px 0 6px;font-size:22px;font-weight:900;line-height:1.15}
+.ov p{margin:6px 0;font-size:15px;text-align:left}
+.ov .ovk{margin:0;font-size:12.5px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:#a0785a;text-align:center}
+.ov .ovgoal{background:#f2f8ff;border:2px solid #cfe2f3;border-radius:12px;padding:8px 12px;font-weight:800;text-align:center}
+.ov .big{font-size:30px;font-weight:900;margin:2px 0;line-height:1.2}
+.ov .stars{font-size:34px;letter-spacing:4px;color:#f0b429;margin:2px 0}
+.ov .dd-btn{margin-top:8px}.ov .row2{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.ov .scene{display:block;width:calc(100% + 32px);margin:-14px -16px 8px;height:auto;max-height:150px;object-fit:cover;border-radius:18px 18px 0 0}
+.ov .por{display:block;width:88px;height:88px;margin:0 auto -4px}
+.why{text-align:left;font-size:15px;line-height:1.45;border-radius:12px;padding:8px 12px;margin:6px 0}
+.why.bad{border-left:6px solid #d9776f;background:#fdecea}.why.good{border-left:6px solid #4fa36a;background:#e6f6ea}
+.hl{font-weight:900;letter-spacing:.02em}.hl .d-sig{color:#1f7a3f}.hl .d-lead,.hl .d-trail{color:#9aa4ad;text-decoration:line-through 2px #c8cdd2}.hl .pt{font-style:normal}.d-exp{color:#5c6a75;font-weight:700}
+.legend{font-size:12.5px;color:var(--muted);margin:2px 0 0;text-align:left}.legend b{color:#1f7a3f}.legend s{color:#9aa4ad}
+.actrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin-top:10px}
+.actrow .dd-btn,.actrow .dd-btn-soft,.actrow .dd-btn-quiet{min-height:50px}
+.sidecol h3{margin:0 0 8px;font-size:18px;font-weight:900}
+.opts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.log li{background:#fff;border:1px solid #e6e0d2;border-left:5px solid #8fd8c8;border-radius:12px;padding:6px 10px;font-size:14px;line-height:1.4}
+.log li.miss{border-left-color:#d9776f}.log .empty{border-left-color:#e6e0d2;color:var(--muted)}
+.sidecol .tip{font-size:13px;color:var(--muted);margin:8px 2px 0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* Skill Check runs in the panel instead of the stage */
+#practice.quiz #stage,#practice.quiz .actrow,#practice.quiz .lvrow,#practice.quiz .target,#practice.quiz .hud{display:none}
+#practice.quiz .ov{position:relative;inset:auto;background:none;padding:0;border-radius:0}
+#practice.quiz .ov .box{max-width:560px;margin:0 auto;border:2px solid #e6e0d2;box-shadow:0 6px 18px #26344014}
+.qstem{font-size:20px;font-weight:800;margin:4px 0 8px;line-height:1.3}
+.qpic{display:block;margin:4px auto 8px;max-width:100%;border-radius:12px;background:#16222c}
+.copts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 4px}
+.copt{min-height:56px;border:2px solid #9fc3dc;border-bottom-width:5px;border-radius:14px;background:linear-gradient(160deg,#fff,#eaf5fd);font-weight:900;font-size:17px;cursor:pointer;padding:6px 8px;line-height:1.2}
+.copt:hover:not(:disabled){border-color:var(--blue)}.copt.right{border-color:#4fa36a;background:#e8f7ec}.copt.wrong{border-color:#d9776f;background:#fdeeed;opacity:.85}
+.qres{list-style:none;margin:8px 0;padding:0;display:grid;gap:5px;text-align:left}
+.qres li{background:#fff;border:1px solid #e6e0d2;border-left:5px solid #4fa36a;border-radius:10px;padding:5px 9px;font-size:14px}.qres li.miss{border-left-color:#d9776f}
+.qres li .qt{display:block;color:#5c6a75;font-size:12.5px}
+.more{text-align:left;background:#f5f8ff;border:1px solid #d6def3;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14.5px}.more ul{margin:4px 0 0;padding-left:18px}
+/* side panels */
+.side{padding:0}.side>summary{cursor:pointer;list-style:none;padding:12px 16px;font-weight:900;font-size:17px;min-height:48px;display:flex;align-items:center;gap:8px;border-radius:22px}
+.side>summary::-webkit-details-marker{display:none}.side>summary:after{content:'▸';margin-left:auto;transition:transform .15s}.side[open]>summary:after{transform:rotate(90deg)}
+.side>.body{padding:6px 16px 14px}
+#refPanel>summary{background:linear-gradient(120deg,#f2ecff,#eaf5ff)}#videoPanel>summary{background:linear-gradient(120deg,#fff1e6,#fdeef2)}#journey>summary{background:linear-gradient(120deg,#fff8e6,#eef6ff)}
+.refcard{background:#fff;border:1px solid #e6e0d2;border-left:5px solid #82afd2;border-radius:12px;padding:7px 10px;font-size:13.5px;margin-bottom:7px}
+.ptab{display:grid;grid-template-columns:auto auto 1fr;gap:1px 10px;font-size:13px}.ptab .core{font-weight:800}
+.xprow{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-weight:800;font-size:14px}
+.track{height:12px;background:#ece5d6;border-radius:99px;overflow:hidden}.fill{height:100%;width:0;background:linear-gradient(90deg,#8fd8c8,#f7c968);transition:width .3s}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:10px}
+.bdg{border:2px dashed #d5dce2;border-radius:12px;padding:7px 9px;font-size:12.5px;opacity:.55;background:#fff;display:grid;grid-template-columns:40px 1fr;column-gap:8px;align-items:center}
+.bdg.got{opacity:1;border:2px solid #f0cf86;background:#fff8e6}.bdg b{display:block;font-size:13.5px}
+.bdg img{width:40px;height:40px;grid-row:span 2;filter:grayscale(1);opacity:.7}.bdg.got img{filter:none;opacity:1}.bdg .em{font-size:26px;text-align:center;grid-row:span 2}
+.vidcard{background:linear-gradient(120deg,#fff7ef,#fdf0f4);border:1px solid #f1d9cf;border-radius:14px;padding:9px 12px;margin-bottom:10px}
+.vidcard small{display:block;font-size:11.5px;font-weight:900;text-transform:uppercase;color:#c0645a}
+.vwrap{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#222}.vwrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,30px);opacity:0;background:#fff8e6;border:3px solid #f0cf86;border-radius:16px;padding:12px 18px;font-weight:800;pointer-events:none;transition:.3s;z-index:50}.toast.on{opacity:1;transform:translate(-50%,0)}
+.confetti{position:fixed;top:-20px;width:10px;height:14px;border-radius:2px;animation:fall 3s linear forwards;z-index:40;pointer-events:none}@keyframes fall{to{transform:translateY(calc(var(--ddVh,1vh)*105)) rotate(720deg)}}
+.linkbtn{border:0;background:none;padding:0;color:#2f7fbf;font-weight:800;cursor:pointer;text-decoration:underline}
+@media(max-width:1000px){.main{grid-template-columns:1fr;grid-template-areas:"card" "ref" "jour" "vid"}}
+@media(max-width:700px){.app{padding:10px}.hero{padding:12px 14px}.subtitle{display:none}.logo{width:64px;flex-basis:64px}
+ #practice{padding:12px 10px}.toprow h2{font-size:21px}.stat{min-width:56px;padding:4px 6px}.stat b{font-size:18px}.hud{gap:6px;margin:8px 0 6px}
+ .goal{font-size:14px;flex-basis:100%;min-height:42px}.target{height:78px;padding:6px 10px}.target .tq{font-size:17px;white-space:normal;max-height:42px}.target .th{font-size:12.5px;max-height:32px}
+ .ov{bottom:auto;min-height:100%}.ov .box{max-height:none}.ov .scene{max-height:90px}.ov .por{width:60px;height:60px}.qstem{font-size:18px}.copt{font-size:16px}}
+@media(max-width:380px){.copts{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="https://itsdrdan.github.io/games/brand/itsdrdan.css">
+</head><body>
+<div class="toast" id="toast" role="status"></div>
+<div class="app">
+<section class="hero"><div>
+ <span class="badge">✂️ Measurement &amp; Sig Figs • ItsDrDan • CHEM 3A • 1A</span>
+ <h1><span class="a">Sig Fig</span> <span class="b">Slice!</span></h1>
+ <p class="subtitle">Slice the measurements that match. Every mistake tells you why.</p>
+ <div class="course" id="coursePick"></div>
+</div>
+<div class="logo" aria-hidden="true"><img src="assets/logo.webp" alt="" width="96" height="96" onerror="this.remove()"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="46" fill="#eaf5fd" stroke="#b8d4ea" stroke-width="3"/>
+ <g transform="rotate(-14 48 48)"><path d="M16 40h30l6 9-6 9H16l-5-9z" fill="#8fd8c8" stroke="#2f8a7a" stroke-width="2.5"/><text x="31" y="54" font-size="14" font-weight="900" text-anchor="middle" fill="#163a35" font-family="system-ui">0.0</text></g>
+ <g transform="rotate(-14 48 48)"><path d="M52 44h28l5 9-5 9H52l-6-9z" fill="#ffd38f" stroke="#c08a2a" stroke-width="2.5"/><text x="66" y="58" font-size="14" font-weight="900" text-anchor="middle" fill="#4a3210" font-family="system-ui">45</text></g>
+ <path d="M14 78 84 22" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".95"/><path d="M14 78 84 22" stroke="#4a9fd6" stroke-width="2" stroke-linecap="round"/></svg></div>
+</section>
+<ol class="dd-steps" aria-label="How to play"><li><i>1</i><span>Read the <b>target</b> on top</span></li><li><i>2</i><span>Swipe the numbers that match</span></li><li><i>3</i><span>Wrong? Read why, keep going</span></li></ol>
+<div class="dd-help"><span id="tourSlot"></span><details class="dd-tips"><summary>More tips</summary><ul>
+ <li>New here? Start with <b>Slice School</b>, then <b>Slice Levels</b>, then <b>Slice Rush</b> and the <b>Skill Check</b>.</li>
+ <li>Swipe through a number to slice it, or just tap it. On a keyboard, press the number on its tag (1–9). Space pauses.</li>
+ <li>Slicing a wrong one, or letting a right one fall, freezes the game and shows why. Later waves ask one question: slice the one right answer.</li>
+ <li><b>💡 Hint</b> makes the right ones glow, but those slices score half.</li>
+ <li>Gray, crossed-out digits in an explanation are placeholders. Green digits are significant. In this class, zeros at the end with <b>no decimal point</b> are placeholders.</li>
+ <li>📝 <b>Skill Check</b>: 10 questions like the test. Mistakes you make anywhere come back there to fix.</li></ul></details></div>
+<nav class="modes dd-modes-wide" id="modes" aria-label="Choose a mode"></nav>
+<div class="main">
+<section class="card" id="practice">
+ <div class="toprow"><h2 id="modeTitle">Slice School</h2></div>
+ <div class="lvrow" id="lvRow" role="group" aria-label="Levels"></div>
+ <div class="hud" id="hud"><span class="stat s1"><b id="hScore">0</b><small>⭐ Score</small></span><span class="stat s2"><b id="hCombo">0</b><small>🔥 Combo</small></span><span class="stat s3"><b id="hLives">3</b><small id="hLivesL">💔 Slips left</small></span><div class="goal" id="goal"></div></div>
+ <div class="play">
+  <div class="stagecol">
+   <div class="target" id="target" aria-live="polite"><div class="tq" id="tq">Ready?</div><div class="th" id="th"></div></div>
+   <div class="stagewrap" id="stagewrap"><canvas id="stage" role="application" aria-label="Numbers fly up. Swipe or tap the ones that match the target. Keyboard: press the number on a tag."></canvas>
+    <div class="ov hidden" id="ov" role="dialog" aria-modal="false" aria-labelledby="ovT"><div class="box" id="ovBox"></div></div></div>
+   <div class="actrow" id="actRow"><button type="button" class="dd-btn-quiet" id="pauseBtn">⏸ Pause</button><button type="button" class="dd-btn-soft dd-hint" id="hintBtn">💡 Hint</button></div>
+   <div class="sr" id="sr" role="status" aria-live="polite"></div>
+  </div>
+  <div class="sidecol"><div class="opts"><button type="button" class="dd-btn-quiet" id="sndBtn" aria-pressed="true">🔊 Sound</button><button type="button" class="dd-btn-quiet" id="slowBtn" aria-pressed="false">🐢 Slow</button></div>
+   <h3>📋 Slice log</h3><ol class="log" id="log"></ol><p class="tip">Every slice and every miss lands here with its reason. Green digits count; gray ones are placeholders.</p></div>
+ </div>
+</section>
+<details class="card side" id="refPanel"><summary>🧠 Reference</summary><div class="body" id="refBody"></div></details>
+<details class="card side" id="journey"><summary>🧭 Chemistry Journey <span class="badge" id="jChip" style="margin-left:auto;margin-right:6px">Level 1</span></summary><div class="body">
+ <div class="xprow"><span id="lvl">Level 1</span><div class="track"><div class="fill" id="xpFill"></div></div><span id="xpTxt">0 / 100 XP</span></div>
+ <div class="badges" id="badges"></div><button class="dd-btn-quiet" id="resetBtn" style="margin-top:10px">Reset progress</button></div></details>
+<details class="card side" id="videoPanel"><summary>🎥 Learn with Dr. Dan</summary><div class="body"><div class="vidcard" id="vidCard"></div><div class="vwrap"><iframe id="player" title="Dr. Dan video" loading="lazy" allow="encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe></div></div></details>
+</div></div>
+<script>
+/*CORE-START*/
+/* ===================== CORE (pure: no page, no DOM; tools/check.js loads this block in Node) =====================
+   Number engine copied from Sig Fig Sleuth (github/sigfig, index.html): exact BigInt decimals, roundSF, stdForm,
+   sfOfDigits with Dr. Dan's trailing-zero rule (no decimal point → trailing zeros are placeholders, "in this class"),
+   NUM_KINDS number makers, measured(), the per-mistake reasons (countSlip wording) and the unit pairs.
+   Prefix table copied from Prefix Power-Up (github/metric): tera … femto, giga … pico are the CHEM 3A must-knows. */
+const P10 = k => 10n ** BigInt(k), absB = x => (x < 0n ? -x : x), nDig = m => (m === 0n ? 1 : absB(m).toString().length);
+let RNG = Math.random;
+const rint = (a, b) => a + Math.floor(RNG() * (b - a + 1)), pick = a => a[Math.floor(RNG() * a.length)], chance = p => RNG() < p;
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(RNG() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function dec(str) { str = String(str).replace(/[−–]/g, '-').replace(/,/g, ''); let neg = false; if (str[0] === '-') { neg = true; str = str.slice(1); }
+  const [w, f = ''] = str.split('.'); const m = BigInt((w + f) || '0'); return { m: neg ? -m : m, s: f.length }; }
+function norm(d) { let { m, s } = d; if (m === 0n) return { m: 0n, s: 0 }; while (m % 10n === 0n) { m /= 10n; s--; } return { m, s }; }
+function decEq(a, b) { a = norm(a); b = norm(b); return a.m === b.m && a.s === b.s; }
+function align(a, b) { const s = Math.max(a.s, b.s); return [a.m * P10(s - a.s), b.m * P10(s - b.s), s]; }
+const dAdd = (a, b) => { const [x, y, s] = align(a, b); return { m: x + y, s }; };
+const dSub = (a, b) => { const [x, y, s] = align(a, b); return { m: x - y, s }; };
+const dMul = (a, b) => ({ m: a.m * b.m, s: a.s + b.s });
+function divRound(n, d) { const neg = (n < 0n) !== (d < 0n); n = absB(n); d = absB(d); let q = n / d; const r = n % d; if (2n * r >= d) q++; return neg ? -q : q; }
+const dDiv = (a, b) => ({ m: divRound(a.m * P10(40), b.m), s: 40 + a.s - b.s });
+function dCmp(a, b) { const [x, y] = align(a, b); return x < y ? -1 : x > y ? 1 : 0; }
+function toScale(d, s2) { return s2 >= d.s ? { m: d.m * P10(s2 - d.s), s: s2 } : { m: divRound(d.m, P10(d.s - s2)), s: s2 }; }
+const truncScale = (d, s2) => (s2 >= d.s ? toScale(d, s2) : { m: d.m / P10(d.s - s2), s: s2 });
+const lead = d => nDig(d.m) - 1 - d.s;                    // power of ten of the first nonzero digit
+function roundSF(d, n) { if (d.m === 0n) return { m: 0n, s: n - 1 }; let r = toScale(d, n - 1 - lead(d)); if (nDig(r.m) > n) r = toScale(r, r.s - 1); return r; }
+const truncSF = (d, n) => truncScale(d, n - 1 - lead(d));
+const toNum = d => Number(d.m) / Math.pow(10, d.s);
+function decStr(d) { let neg = d.m < 0n, t = absB(d.m).toString();
+  if (d.s > 0) { t = t.padStart(d.s + 1, '0'); t = t.slice(0, -d.s) + '.' + t.slice(-d.s); } else if (d.s < 0) t = t + '0'.repeat(-d.s);
+  return (neg ? '-' : '') + t; }
+// standard form of a rounded value r (exactly its own digits significant), or null when only scientific notation can show it
+function stdForm(r) { const endsZero = absB(r.m) % 10n === 0n; if (r.s > 0) return decStr(r); if (r.s === 0) return decStr(r) + (endsZero ? '.' : ''); return endsZero ? null : decStr(r); }
+function sciParts(r) { const t = absB(r.m).toString(), n = t.length; return { coef: (r.m < 0n ? '-' : '') + t[0] + (n > 1 ? '.' + t.slice(1) : ''), exp: n - 1 - r.s }; }
+
+/* ---------- Dr. Dan's sig-fig rule ---------- */
+function sfOfDigits(whole, dot, frac) { let d = (whole + frac).replace(/^0+/, ''); if (!dot) d = d.replace(/0+$/, ''); return d.length || (dot ? Math.max(1, frac.length) : 1); }
+const sfOf = str => { const m = String(str).replace(/,/g, '').replace(/^-/, '').match(/^(\d*)(\.?)(\d*)$/); return m ? sfOfDigits(m[1], m[2], m[3]) : 0; };
+const dpOf = str => { str = String(str).replace(/,/g, ''); const i = str.indexOf('.'); return i < 0 ? 0 : str.length - i - 1; };
+// a number shown with no decimal point that ends in 0: under the rule its end zeros are placeholders, so "40 °C" means 1 sig fig
+const wholeZero = c => /^-?[\d,]*0$/.test(String(c)) && !String(c).includes('.');
+
+/* ---------- a shown number: N = {c: coefficient digits, e: exponent or null, u: unit} ---------- */
+const commas = s => { const neg = s[0] === '-'; if (neg) s = s.slice(1); const [w, f] = s.split('.'); const W = w.length >= 4 ? w.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : w; return (neg ? '−' : '') + W + (f != null ? '.' + f : ''); };
+const SUPD = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
+const supTxt = e => String(e).split('').map(c => SUPD[c]).join('');
+const N = (c, e, u) => ({ c: String(c), e: e == null ? null : e, u: u || '' });
+const nSF = n => sfOf(n.c), nDP = n => (n.e == null ? dpOf(n.c) : null);
+const nVal = n => { const d = dec(n.c); return n.e == null ? d : { m: d.m, s: d.s - n.e }; };   // exact value as a decimal
+const nKey = n => n.c + (n.e == null ? '' : 'e' + n.e) + '|' + n.u;
+const cm = c => (/^[\d.,-]+$/.test(c) ? commas(c) : c);
+const nTxt = n => (n.e == null ? cm(n.c) : n.c.replace('-', '−') + ' × 10' + supTxt(n.e)) + (n.u ? ' ' + n.u : '');      // plain text with superscript digits
+const nHTML = n => (n.e == null ? cm(n.c) : n.c.replace('-', '−') + ' × 10<sup>' + String(n.e).replace('-', '−') + '</sup>') + (n.u ? ' ' + n.u : '');
+// a rounded decimal r shown by the number display rule: regular unless ≥ 10⁵ or < 10⁻³, or the sig figs need scientific notation
+function fmtR(r, u) { const L = lead(r); const s = stdForm(r); if (L >= 5 || L < -3 || s == null) { const p = sciParts(r); return N(p.coef, p.exp, u); } return N(s, null, u); }
+const fmtD = (d, n, u) => fmtR(roundSF(d, n), u);
+// decimal places: "130." keeps its 3 sig figs readable under the rule
+function fmtDP(d, dp, u) { const r = toScale(d, dp); let s = decStr(r); if (dp === 0 && /0$/.test(s)) s += '.'; return N(s, null, u); }
+// what a calculator shows, trimmed to 7 digits so it fits on a crystal (trailing zeros dropped)
+function fmtCalc(d, u) { let r = norm(roundSF(d, 7)); const L = lead(r); if (L >= 10 || L < -4) { const p = sciParts(r); return N(p.coef, p.exp, u); } if (r.s < 0) r = toScale(r, 0); return N(decStr(r), null, u); }
+
+/* ---------- which digits count (colors in the explanation) ---------- */
+function classify(str) { const chars = [...String(str).replace(/,/g, '')], digitIdx = chars.map((c, i) => (/\d/.test(c) ? i : -1)).filter(i => i >= 0), hasDot = chars.includes('.');
+  const first = digitIdx.find(i => chars[i] !== '0'); let last = digitIdx[digitIdx.length - 1];
+  if (!hasDot) { const nz = digitIdx.filter(i => chars[i] !== '0'); last = nz[nz.length - 1]; }
+  return chars.map((c, i) => (!/\d/.test(c) ? { c, k: 'pt' } : first == null || i < first ? { c, k: 'lead' } : i > last ? { c, k: 'trail' } : { c, k: 'sig' })); }
+function hlNum(n) { const h = '<span class="hl">' + classify(n.c).map(x => (x.k === 'pt' ? `<i class="pt">${x.c}</i>` : `<b class="d-${x.k}">${x.c}</b>`)).join('') + '</span>';
+  return (n.e == null ? h : h + '<span class="d-exp"> × 10<sup>' + String(n.e).replace('-', '−') + '</sup></span>') + (n.u ? ' ' + n.u : ''); }
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const sfW = n => plural(n, 'sig fig');
+const PLACE = ['ones', 'tenths', 'hundredths', 'thousandths', 'ten-thousandths'];
+
+/* ---------- random measured numbers (from Sig Fig Sleuth) ---------- */
+const nz = () => String(rint(1, 9));
+function digitsNZ(n) { let t = ''; for (let i = 0; i < n; i++) t += nz(); return t; }
+function withPoint(digits, pos) { return pos >= digits.length ? digits : digits.slice(0, pos) + '.' + digits.slice(pos); }
+const MEAS_UNITS = ['g', 'mL', 'cm', 'kg', 'L', 'mg', 's', 'm', '°C', 'mm', 'J', 'mol', 'atm', 'K', 'µL'];
+const NUM_KINDS = {
+  plain() { const d = digitsNZ(rint(2, 5)); return withPoint(d, rint(1, d.length)); },
+  interior() { const n = rint(3, 5); let d = nz(); for (let i = 1; i < n - 1; i++) d += chance(0.55) ? '0' : nz(); if (!d.slice(1).includes('0')) d = d[0] + '0' + d.slice(2); d += nz(); return withPoint(d, rint(1, d.length)); },
+  leading() { let core = nz(); const n = rint(1, 4); for (let i = 1; i < n; i++) core += (i < n - 1 && chance(0.3)) ? '0' : nz(); return '0.' + '0'.repeat(rint(1, 4)) + core; },
+  trailDec() { const core = digitsNZ(rint(1, 3)), z = '0'.repeat(rint(1, 3)), v = rint(0, 2);
+    if (v === 0) return core.length > 1 ? withPoint(core, rint(1, core.length - 1)) + z : core + '.' + z;
+    if (v === 1) return '0.' + '0'.repeat(rint(0, 3)) + core + z; return core + z + '.' + (chance(0.5) ? '0' : ''); },
+  trailWhole() { let core = nz(); const n = rint(1, 3); for (let i = 1; i < n; i++) core += (i < n - 1 && chance(0.3)) ? '0' : nz(); return core + '0'.repeat(rint(1, 4 - Math.min(2, n - 1))); },
+  wholePoint() { return NUM_KINDS.trailWhole() + '.'; }
+};
+function sciCoef() { const n = rint(2, 5); let d = nz(); for (let i = 1; i < n; i++) d += (i === n - 1 && chance(0.4)) ? '0' : (chance(0.25) ? '0' : nz()); return withPoint(d, 1); }
+function sciExp() { let e = 0; while (e === 0 || e === 1) e = rint(-9, 9); return e; }
+// a measured number with the given sig figs (or decimal places) between lo and hi; never "40" (no decimal point, ends in 0)
+function measured(sf, dp, lo, hi) {
+  for (let t = 0; t < 200; t++) { const v = lo + RNG() * (hi - lo); let d;
+    if (sf != null) { d = roundSF(dec(v.toFixed(12)), sf); const s = stdForm(d); if (s == null || d.s < 0 || s.endsWith('.')) continue; return s; }
+    d = toScale(dec(v.toFixed(12)), dp); const s = decStr(d); if (/^0\.?0*$/.test(s)) continue; if (dp === 0 && s.endsWith('0')) continue; return s; }
+  return '1.5';
+}
+
+/* ---------- the mistakes students really make (wording from Sig Fig Sleuth and the meas.* method cards) ---------- */
+const SLIP = {
+  leading: 'Leading zeros never count. They only hold the decimal place. Start counting at the first nonzero digit.',
+  trailing: 'With no decimal point, the zeros at the end are just placeholders (in this class).',
+  trailDec: 'A zero at the end counts when there is a decimal point. It was measured.',
+  interior: 'Zeros sandwiched between nonzero digits always count.',
+  exponent: 'Only count the digits in the front number. The × 10 part never counts.',
+  lastDigit: 'The last digit written is the estimated one, even when it is a zero.',
+  exactLook: 'Exact numbers are counted or defined. A number read from an instrument is measured, even when it has no decimal point.',
+  measLook: 'Counted items and definitions are exact (infinite sig figs), even when they have a decimal point.',
+  truncate: 'Look at the next digit: 5 to 9 rounds up, 0 to 4 stays.',
+  roundUp: 'The next digit is 0 to 4, so the kept digit stays the same.',
+  count: 'Count the sig figs you kept: the answer needs exactly that many.',
+  placeholder: 'Keep placeholder zeros: rounding never changes how big the number is (8,823 → 8,800, not 88).',
+  decimal: 'Round to sig figs, not decimal places. Start counting at the first nonzero digit.',
+  calc: 'That is the calculator’s answer. Round it to the right precision.',
+  most: 'The answer can only be as precise as the LEAST precise measurement.',
+  dpRule: 'That used the + − rule (decimal places). For × and ÷, count sig figs.',
+  sfRule: 'That used the × ÷ rule (sig figs). For + and −, line up the decimal points: fewest decimal places.',
+  noEst: 'Read one digit past the marks: estimate between the lines.',
+  extra: 'Only ONE estimated digit. The marks can’t give you two.',
+  offMark: 'Count the small lines again: check what each one is worth.',
+  meniscus: 'Read the BOTTOM of the meniscus (the curve), at eye level.',
+  flip: 'Flipped. A smaller unit means MORE of them: 1 g = 1000 mg.',
+  power: 'Check the prefix power: kilo 10³, centi 10⁻², milli 10⁻³, micro 10⁻⁶, nano 10⁻⁹.',
+  other: 'Count again with the three zero rules.'
+};
+
+/* ---------- STREAM waves: one target, many numbers flying ---------- */
+function countParts(c) { const m = String(c).replace(/,/g, '').match(/^(\d*)(\.?)(\d*)$/); return { whole: m[1], dot: !!m[2], frac: m[3], all: m[1] + m[3] }; }
+// what a student would count with one wrong belief (only beliefs that apply to this number)
+function countBeliefs(n) { const p = countParts(n.c), sf = nSF(n), out = {}, nl = p.all.replace(/^0+/, '');
+  if (n.e != null) out.exponent = [sf + 1];
+  if (/^0/.test(p.all) && nl.length < p.all.length && nl.length) out.leading = [p.all.length, p.frac.length].filter((v, i, a) => v !== sf && a.indexOf(v) === i);
+  if (!p.dot && /0$/.test(nl) && n.e == null) out.trailing = [nl.length];
+  if (p.dot && /[1-9]\d*0$/.test(p.all)) out.trailDec = [nl.replace(/0+$/, '').length];
+  const sig = nl.replace(p.dot ? /$/ : /0+$/, ''), noIn = sig.replace(/([1-9])(0+)(?=[1-9])/g, '$1');
+  if (noIn.length < sig.length) out.interior = [noIn.length];
+  Object.keys(out).forEach(k => { out[k] = out[k].filter(v => v !== sf && v > 0); if (!out[k].length) delete out[k]; });
+  return out; }
+function sfWhy(n) { const p = countParts(n.c), sf = nSF(n), bits = [], nl = p.all.replace(/^0+/, '');
+  if (n.e != null) bits.push('only the front number counts');
+  if (/^0/.test(p.all) && nl.length < p.all.length) bits.push('leading zeros never count');
+  const sig = nl.replace(p.dot ? /$/ : /0+$/, '');
+  if (/[1-9]0+[1-9]/.test(sig)) bits.push('sandwiched zeros count');
+  if (p.dot && /[1-9]\d*0$/.test(p.all)) bits.push(p.frac.length ? 'the end zeros after a decimal point count' : 'the decimal point makes the end zeros count');
+  if (!p.dot && /0$/.test(nl) && n.e == null) bits.push('end zeros with no decimal point are placeholders');
+  if (!bits.length) bits.push('every nonzero digit counts');
+  return `<b>${hlNum(n)}</b> has <b>${sfW(sf)}</b>: ${bits.join('; ')}.`; }
+function countNum(def) { if (def.sci && chance(def.sci)) return N(sciCoef(), sciExp(), '');
+  const c = NUM_KINDS[pick(def.zk)](); let u = chance(0.75) ? pick(MEAS_UNITS) : '';
+  if ((toNum(dec(c)) >= 1000 && ['°C', 'K', 'kg', 'mol', 'L'].includes(u)) || (u === 'atm' && toNum(dec(c)) >= 20)) u = pick(['g', 'mg', 'mL', 'm', 'J', 'µL']);   // no 31,200 °C
+  return N(c, null, u); }
+const ZK_ALL = ['plain', 'interior', 'leading', 'trailDec'], ZK_WHOLE = ZK_ALL.concat(['trailWhole', 'wholePoint']);
+const STREAM = {
+  count: {
+    target(def) { for (let t = 0; t < 50; t++) { const n = nSF(countNum(def)); if (!def.ns || def.ns.includes(n)) return { kind: 'count', n, label: sfW(n), html: `Slice <b>${sfW(n)}</b>` }; } return { kind: 'count', n: 3, label: '3 sig figs', html: 'Slice <b>3 sig figs</b>' }; },
+    item(def, T, want) {
+      for (let t = 0; t < 400; t++) { const n = countNum(def), sf = nSF(n);
+        if (n.u === '°C' && wholeZero(n.c)) continue;
+        if (want === 'match') { if (sf === T.n) return { n, ok: true, why: sfWhy(n) }; continue; }
+        if (sf === T.n) continue;
+        if (want === 'trap') { const b = countBeliefs(n), slip = Object.keys(b).find(k => b[k].includes(T.n)); if (slip) return { n, ok: false, slip, why: sfWhy(n) }; continue; }
+        return { n, ok: false, slip: 'other', why: sfWhy(n) }; }
+      return null; },
+    wrongMsg(it, T) { return `${it.slip && it.slip !== 'other' ? SLIP[it.slip] + ' ' : ''}${it.why} Not ${T.n}.`; },
+    missMsg(it, T) { return `That one had ${sfW(T.n)}. ${it.why}`; }
+  },
+  exact: {
+    target(def) { const w = def.want || pick(['exact', 'measured']); return { kind: 'exact', want: w, label: w === 'exact' ? 'EXACT numbers' : 'MEASURED numbers', html: w === 'exact' ? 'Slice the <b>EXACT</b> numbers' : 'Slice the <b>MEASURED</b> numbers' }; },
+    item(def, T, want) { const exact = want === 'match' ? T.want === 'exact' : T.want !== 'exact';
+      const pool = exact ? EXACT : MEASURED; let L = pool;
+      if (want === 'trap') L = pool.filter(x => x[2]);   // the tricky ones: exact with a decimal point, measured with none
+      const x = pick(L.length ? L : pool);
+      return { n: N(x[0], null, x[1]), ok: want === 'match', slip: want === 'match' ? '' : exact ? 'measLook' : 'exactLook', why: x[3], exact }; },
+    wrongMsg(it) { return `${SLIP[it.slip]} ${it.why}`; },
+    missMsg(it, T) { return `That one is ${T.want}. ${it.why}`; }
+  },
+  place: {
+    target(def) { const p = pick(def.places || [1, 2, 3]); return { kind: 'place', p, label: `estimated digit in the ${PLACE[p]}`, html: `Slice: estimated digit in the <b>${PLACE[p]}</b> place` }; },
+    item(def, T, want) { const u = pick(['g', 'mL', 'cm', '°C', 's', 'L', 'mm']);
+      if (want === 'match') { const n = N(dpNum(T.p, chance(0.35)), null, u); return { n, ok: true, why: placeWhy(n) }; }
+      if (want === 'trap') { const n = N(dpNum(T.p + 1, true), null, u); return { n, ok: false, slip: 'lastDigit', why: placeWhy(n) }; }
+      const dp = pick([0, 1, 2, 3, 4].filter(x => x !== T.p && x !== T.p + 1)), n = N(dpNum(dp, chance(0.3)), null, u); return { n, ok: false, slip: 'other', why: placeWhy(n) }; },
+    wrongMsg(it, T) { return `${it.slip === 'lastDigit' ? SLIP.lastDigit + ' ' : ''}${it.why} Not the ${PLACE[T.p]}.`; },
+    missMsg(it) { return it.why; }
+  }
+};
+// a measured number recorded to dp decimal places; endsZero: its last recorded digit is a 0 (12.50, 37.0)
+function dpNum(dp, endsZero) { if (endsZero && dp >= 1) { const b = measured(null, dp - 1, 0.5, 400); return b + (dp - 1 === 0 ? '.0' : '0'); } return measured(null, dp, 0.5, 400); }
+// "12.5" → "12.50": a measured number whose last digit is a recorded zero
+function endZero(c) { return c.includes('.') ? c + '0' : c; }
+function placeWhy(n) { const c = n.c, i = c.length - 1, p = dpOf(c);
+  return `In <b>${c.slice(0, i)}<u>${c[i]}</u>${n.u ? ' ' + n.u : ''}</b> the last digit written, <b>${c[i]}</b>, is in the <b>${PLACE[p]}</b> place. The last digit recorded is the estimated one.`; }
+// [shown value, unit, tricky?, reason]
+const EXACT = [
+  ['12', 'eggs', 0, '12 eggs were counted: exact.'], ['24', 'students', 0, '24 students were counted: exact.'], ['6', 'beakers', 0, '6 beakers were counted: exact.'],
+  ['4', 'lab partners', 0, 'Counted: exact.'], ['3', 'tablets', 0, '3 tablets were counted: exact.'], ['8', 'test tubes', 0, 'Counted: exact.'],
+  ['1 ft = 12', 'in', 0, '12 inches in a foot is a definition: exact.'], ['1 m = 100', 'cm', 0, 'A definition: 100 cm in a meter, exact.'], ['1 km = 1000', 'm', 0, 'A definition: exact.'],
+  ['1 min = 60', 's', 0, 'A definition: 60 s in a minute, exact.'], ['1 L = 1000', 'mL', 0, 'A definition: exact.'], ['1 in = 2.54', 'cm', 1, 'The inch is defined as exactly 2.54 cm, so 2.54 is exact even with a decimal point.'],
+  ['1 dozen = 12', '', 0, 'A definition: exact.'], ['2', 'H atoms in H₂O', 0, 'Counted from the formula: exact.'], ['1 mg = 0.001', 'g', 1, 'A prefix definition: exact, even with a decimal point.'],
+  ['100', 'pennies', 0, '100 pennies were counted: exact (infinite sig figs).']];
+const MEASURED = [
+  ['12.0', 'g', 0, 'Read from a balance: measured.'], ['24.5', 'mL', 0, 'Read from a graduated cylinder: measured.'], ['37.0', '°C', 0, 'Read from a thermometer: measured.'],
+  ['3.4', 'cm', 0, 'Read from a ruler: measured.'], ['68', 'kg', 1, 'A body weight read from a scale is measured, even with no decimal point.'], ['2.35', 's', 0, 'Timed with a stopwatch: measured.'],
+  ['0.985', 'atm', 0, 'Read from a gauge: measured.'], ['5.0', 'mL', 0, 'Drawn into a syringe and read: measured.'], ['95', 'mg/dL', 1, 'A blood glucose reading is measured, even with no decimal point.'],
+  ['1.25', 'L', 0, 'Read from glassware: measured.'], ['21.6', '°C', 0, 'Room temperature from a thermometer: measured.'], ['0.0523', 'g', 0, 'Read from an analytical balance: measured.'],
+  ['152', 'cm', 1, 'A height measured with a tape: measured.'], ['7', 'mL', 1, 'Read from a beaker: measured, just not very precise.']];
+
+/* ---------- BURST waves: one question, the answer and its real traps fly up together ---------- */
+function trap(n, slip, why) { return { n, slip, why: why || SLIP[slip] }; }
+function finishBurst(q, traps) { const seen = new Set([nKey(q.right.n)]), out = [];
+  for (const t of traps) { if (!t || !t.n) continue; const k = nKey(t.n); if (seen.has(k)) continue; if (t.n.e == null && /^-?0?\.?0*$/.test(t.n.c)) continue; seen.add(k); out.push(t); }
+  q.traps = out.slice(0, 3); return q.traps.length >= 2 ? q : null; }
+function bigOrSmall(def) { const t = def.range ? pick(def.range) : pick(['mid', 'mid', 'small', 'big']);
+  if (t === 'small') return measured(rint(4, 5), null, 0.0001, 0.09); if (t === 'big') return measured(rint(4, 6), null, 1000, 900000); return measured(rint(4, 5), null, 1.1, 950); }
+const BURST = {
+  round(def) { for (let t = 0; t < 60; t++) { const c = bigOrSmall(def), d = dec(c), n = pick(def.ns || [1, 2, 3]); if (nSF(N(c)) <= n) continue;
+      const u = pick(['g', 'mL', 'cm', 'm', 's', 'L', 'mg', 'kg']), r = roundSF(d, n), right = fmtR(r, u), tr = truncSF(d, n);
+      const q = { kind: 'round', ask: `Round <b>${commas(c)} ${u}</b> to <b>${sfW(n)}</b>`, askTxt: `Round ${commas(c)} ${u} to ${sfW(n)}`, given: N(c, null, u), n,
+        right: { n: right, why: `Underline the ${n === 1 ? 'first' : n === 2 ? 'second' : n === 3 ? 'third' : n + 'th'} sig fig, look at the digit after it, round: <b>${nHTML(right)}</b>${right.e != null ? ' (scientific notation shows exactly ' + sfW(n) + ')' : ''}.` } };
+      const traps = [];
+      if (!decEq(tr, r)) traps.push(trap(fmtR(tr, u), 'truncate')); else if (nDig(r.m + 1n) === nDig(r.m)) traps.push(trap(fmtR({ m: r.m + 1n, s: r.s }, u), 'roundUp'));
+      if (r.s < 0) traps.push(trap(N(absB(r.m).toString(), null, u), 'placeholder'));
+      if (lead(d) < 0) { const x = toScale(d, n); if (x.m !== 0n) traps.push(trap(N(decStr(x), null, u), 'decimal')); }
+      traps.push(trap(fmtR(roundSF(d, n + 1), u), 'count', `That keeps ${sfW(n + 1)}. Keep only ${n}.`));
+      if (n > 1) traps.push(trap(fmtR(roundSF(d, n - 1), u), 'count', `That keeps only ${sfW(n - 1)}. Keep ${n}.`));
+      const b = finishBurst(q, traps); if (b) return b; }
+    return null; },
+  muldiv(def) { for (let t = 0; t < 80; t++) { const op = pick(['×', '÷']), U = pick(op === '×' ? MUL_UNITS : DIV_UNITS), s1 = rint(2, 4), s2 = rint(2, 4);
+      const a = measured(s1, null, pick([0.02, 1.1, 12, 105]), pick([0.9, 9.8, 95, 880])), b = measured(s2, null, pick([0.05, 1.1, 12]), pick([0.9, 9.8, 95]));
+      const da = dec(a), db = dec(b), res = op === '×' ? dMul(da, db) : dDiv(da, db), na = nSF(N(a)), nb = nSF(N(b)), mn = Math.min(na, nb), mx = Math.max(na, nb);
+      if (res.m === 0n) continue;
+      const right = fmtD(res, mn, U[2]);
+      const q = { kind: 'muldiv', ask: `${commas(a)} ${U[0]} ${op} ${commas(b)} ${U[1]} = ?`, askTxt: `${commas(a)} ${U[0]} ${op} ${commas(b)} ${U[1]}`, ins: [N(a, null, U[0]), N(b, null, U[1])], op, mn,
+        right: { n: right, why: `${commas(a)} has ${sfW(na)} and ${commas(b)} has ${sfW(nb)}. For × and ÷ the answer keeps the FEWEST: ${sfW(mn)}, so <b>${nHTML(right)}</b>.` } };
+      const traps = [trap(fmtCalc(res, U[2]), 'calc', `${SLIP.calc} × and ÷ keep the fewest sig figs: ${mn}.`)];
+      if (mx !== mn) traps.push(trap(fmtD(res, mx, U[2]), 'most', `${SLIP.most} Fewest sig figs here is ${mn}, not ${mx}.`));
+      const dpA = Math.min(dpOf(a), dpOf(b)), x = toScale(res, dpA); if (x.m !== 0n) traps.push(trap(fmtDP(res, dpA, U[2]), 'dpRule'));
+      traps.push(trap(fmtD(res, mn + 1, U[2]), 'count', `That keeps ${sfW(mn + 1)}. The fewest in the problem is ${mn}.`));
+      const tr = truncSF(res, mn); if (!decEq(tr, roundSF(res, mn))) traps.push(trap(fmtR(tr, U[2]), 'truncate'));
+      const bq = finishBurst(q, traps); if (bq) return bq; }
+    return null; },
+  addsub(def) { for (let t = 0; t < 80; t++) { const op = pick(['+', '−']), u = pick(['g', 'mL', 'cm', 'm', 'L', 'kg', 's']), d1 = rint(0, 3), d2 = rint(0, 3); if (d1 === d2) continue;
+      let a = measured(null, d1, 1, 400), b = measured(null, d2, 0.5, 90); if (op === '−' && dCmp(dec(a), dec(b)) <= 0) [a, b] = [b, a]; if (op === '−' && dCmp(dec(a), dec(b)) <= 0) continue;
+      const res = op === '+' ? dAdd(dec(a), dec(b)) : dSub(dec(a), dec(b)), mn = Math.min(dpOf(a), dpOf(b)), mx = Math.max(dpOf(a), dpOf(b));
+      if (res.m <= 0n) continue; const right = fmtDP(res, mn, u); if (right.c.endsWith('.')) continue;
+      const q = { kind: 'addsub', ask: `${commas(a)} ${u} ${op} ${commas(b)} ${u} = ?`, askTxt: `${commas(a)} ${u} ${op} ${commas(b)} ${u}`, ins: [N(a, null, u), N(b, null, u)], op, mn,
+        right: { n: right, why: `Line up the decimal points. ${commas(a)} goes to the ${PLACE[dpOf(a)]}, ${commas(b)} to the ${PLACE[dpOf(b)]}. Keep the FEWEST decimal places (${PLACE[mn]}): <b>${nHTML(right)}</b>.` } };
+      const traps = [trap(fmtCalc(res, u), 'calc', `${SLIP.calc} + and − keep the fewest decimal places.`), trap(fmtDP(res, mx, u), 'most', `${SLIP.most} Round to the ${PLACE[mn]}, not the ${PLACE[mx]}.`)];
+      const sfm = Math.min(nSF(N(a)), nSF(N(b))); traps.push(trap(fmtD(res, sfm, u), 'sfRule'));
+      const tr = truncScale(res, mn); if (!decEq(tr, toScale(res, mn))) traps.push(trap(fmtDP(tr, mn, u), 'truncate'));
+      const bq = finishBurst(q, traps); if (bq) return bq; }
+    return null; },
+  read(def) { const id = pick(def.inst || ['ruler', 'cyl10', 'cyl100', 'thermo']), I = INST[id];
+    for (let t = 0; t < 60; t++) { const k = rint(I.lo, I.hi); if (k % 10 === 0) continue; const e = I.meniscus ? rint(2, 5) : rint(2, 8);
+      const tenth = { m: BigInt(k * 10 + e), s: 1 }, v = dMul(tenth, dec(I.minor)), vs = decStr(toScale(v, I.dp));
+      const right = N(vs, null, I.unit), lo = decStr(toScale(dMul({ m: BigInt(k), s: 0 }, dec(I.minor)), I.dp - 1)), hi = decStr(toScale(dMul({ m: BigInt(k + 1), s: 0 }, dec(I.minor)), I.dp - 1));
+      const q = { kind: 'read', inst: id, k, e, value: vs, ask: `Read the ${I.name}`, askTxt: `Read the ${I.name}`,
+        right: { n: right, why: `The ${I.meniscus ? 'bottom of the meniscus' : I.what} is between ${lo} and ${hi} ${I.unit}, about ${e} tenths of the way: <b>${vs} ${I.unit}</b>. Each small line is ${I.minor} ${I.unit}, so read to the ${PLACE[I.dp]} (one estimated digit).` } };
+      const at = d => N(decStr(toScale(d, I.dp)), null, I.unit);
+      const traps = [trap(N(lo, null, I.unit), 'noEst'), trap(N(vs + '0', null, I.unit), 'extra')];
+      if (I.meniscus) traps.push(trap(at(dMul({ m: BigInt(k * 10 + e + 4), s: 1 }, dec(I.minor))), 'meniscus'));
+      traps.push(trap(at(dMul({ m: BigInt((k + (chance(0.5) ? 1 : -1)) * 10 + e), s: 1 }, dec(I.minor))), 'offMark', `${SLIP.offMark} Each small line is ${I.minor} ${I.unit}.`));
+      if (wholeZero(lo)) continue;
+      const bq = finishBurst(q, traps); if (bq) return bq; }
+    return null; },
+  prefix(def, course) { const P = PREFIXES.filter(p => (course === '1A' ? true : p.core) && p.exponent !== 0);
+    for (let t = 0; t < 80; t++) { const u = pick(['g', 'm', 'L', 's']), p1 = pick(P), base = { name: '', symbol: '', exponent: 0 };
+      let from, to; if (def.two) { from = p1; to = pick(P.filter(p => p !== p1)); } else if (chance(0.5)) { from = p1; to = base; } else { from = base; to = p1; }
+      const sf = rint(1, 3), coef = measured(sf, null, 1.1, 9.9), E = rint(-2, 2), gv = { m: dec(coef).m, s: dec(coef).s - E }, g = stdForm(gv);
+      if (g == null || g.endsWith('.') || wholeZero(g) || lead(gv) < -3 || lead(gv) > 4) continue;
+      const D = from.exponent - to.exponent, ans = { m: gv.m, s: gv.s - D }, right = fmtR(ans, to.symbol + u), fu = from.symbol + u, tu = to.symbol + u;
+      const big = Math.abs(D) <= 3 ? decStr({ m: 1n, s: -Math.abs(D) }) : Math.abs(D) === 4 ? '10,000' : '10' + supTxt(Math.abs(D));
+      const rel = D > 0 ? `1 ${fu} = ${big} ${tu}` : `1 ${tu} = ${big} ${fu}`;
+      const q = { kind: 'prefix', ask: `${commas(g)} ${fu} = ? ${tu}`, askTxt: `${commas(g)} ${fu} = ? ${tu}`, given: N(g, null, fu), from, to, u,
+        right: { n: right, why: `${rel}. ${D > 0 ? 'A smaller unit, so MORE of them: multiply' : 'A bigger unit, so FEWER of them: divide'} by ${big}. <b>${commas(g)} ${fu} = ${nHTML(right)}</b> (same ${sfW(sf)}).` } };
+      const traps = [trap(fmtR({ m: gv.m, s: gv.s + D }, tu), 'flip', `Flipped. ${D > 0 ? 'Going to a smaller unit gives a BIGGER number' : 'Going to a bigger unit gives a SMALLER number'}: ${rel}.`)];
+      for (const off of shuffle([1, -1, 3, -3, 2])) { if (D + off === 0 || D + off === -D) continue; traps.push(trap(fmtR({ m: gv.m, s: gv.s - D - off }, tu), 'power', `${SLIP.power} Here: ${rel}.`)); }
+      const bq = finishBurst(q, traps); if (bq) return bq; }
+    return null; }
+};
+const MUL_UNITS = [['cm', 'cm', 'cm²'], ['m', 'm', 'm²'], ['mL', 'g/mL', 'g'], ['L', 'mol/L', 'mol'], ['cm²', 'cm', 'cm³'], ['s', 'm/s', 'm']];
+const DIV_UNITS = [['g', 'mL', 'g/mL'], ['m', 's', 'm/s'], ['mol', 'L', 'mol/L'], ['g', 'cm³', 'g/cm³'], ['cm', 's', 'cm/s'], ['g', 'mol', 'g/mol']];
+// instruments (marks match the CHEM 3A lab manual's recording rules: one digit past the smallest marks)
+const INST = {
+  ruler: { name: 'ruler', what: 'end of the bar', unit: 'cm', minor: '0.1', label: 10, dp: 2, lo: 11, hi: 98, orient: 'h' },
+  cyl10: { name: '10 mL graduated cylinder', unit: 'mL', minor: '0.1', label: 10, dp: 2, lo: 11, hi: 94, meniscus: true, orient: 'v' },
+  cyl100: { name: '100 mL graduated cylinder', unit: 'mL', minor: '1', label: 10, dp: 1, lo: 11, hi: 94, meniscus: true, orient: 'v' },
+  thermo: { name: 'thermometer', what: 'top of the red line', unit: '°C', minor: '1', label: 10, dp: 1, lo: 12, hi: 88, orient: 'v' }
+};
+const PREFIXES = [
+  { name: 'tera', symbol: 'T', exponent: 12, core: false }, { name: 'giga', symbol: 'G', exponent: 9, core: true }, { name: 'mega', symbol: 'M', exponent: 6, core: true },
+  { name: 'kilo', symbol: 'k', exponent: 3, core: true }, { name: 'deci', symbol: 'd', exponent: -1, core: true }, { name: 'centi', symbol: 'c', exponent: -2, core: true },
+  { name: 'milli', symbol: 'm', exponent: -3, core: true }, { name: 'micro', symbol: 'µ', exponent: -6, core: true }, { name: 'nano', symbol: 'n', exponent: -9, core: true },
+  { name: 'pico', symbol: 'p', exponent: -12, core: true }, { name: 'femto', symbol: 'f', exponent: -15, core: false }];
+
+/* ---------- kinds: title, method card (methods.v1.js), video, stream or burst ---------- */
+const KIND = {
+  count: { t: 'Count sig figs', m: 'meas.sfCount', v: 'sf_rules', stream: true },
+  exact: { t: 'Exact or measured', m: 'meas.exact', v: 'sf_exact', stream: true },
+  place: { t: 'The estimated digit', m: 'meas.reading', v: 'sf_intro', stream: true },
+  round: { t: 'Rounding', m: 'meas.round', v: 'round' },
+  muldiv: { t: '× and ÷', m: 'meas.mulDiv', v: 'calc_mul' },
+  addsub: { t: '+ and −', m: 'meas.addSub', v: 'calc_add' },
+  read: { t: 'Read the scale', m: 'meas.reading', v: 'sf_intro' },
+  prefix: { t: 'Metric prefixes', m: 'meas.prefix', v: 'prefix_conv' }
+};
+const isStream = k => !!(KIND[k] && KIND[k].stream);
+
+/* ---------- levels ----------
+   kind (or kinds for a mix), goal = right slices to clear, lim = mistakes allowed (wrong slice or a right one let fall), sp = speed 1–3.
+   Count levels pick their numbers from zk (NUM_KINDS). Only lessons and levels marked whole:true ever show a number that ends in 0 with no
+   decimal point (Dr. Dan's trailing-zero rule; tools/check.js enforces it). */
+const LEARN = [
+  { id: 'l-nonzero', t: 'Every nonzero digit counts', kind: 'count', zk: ['plain', 'interior'], ns: [2, 3, 4], goal: 6,
+    coach: 'Nonzero digits always count, and so do zeros <b>sandwiched</b> between them: 1,009 has 4.' },
+  { id: 'l-leading', t: 'Leading zeros never count', kind: 'count', zk: ['leading', 'plain'], ns: [1, 2, 3], goal: 6,
+    coach: 'Zeros in front, like the ones in 0.0045, only hold the decimal place. Start counting at the first nonzero digit.' },
+  { id: 'l-trailing', t: 'Zeros at the end', kind: 'count', zk: ['trailDec', 'trailWhole', 'wholePoint'], ns: [1, 2, 3, 4], goal: 6, whole: true,
+    coach: 'End zeros count <b>only with a decimal point</b>: 12.50 has 4, 1200. has 4, but 1200 has 2 (in this class, end zeros with no decimal point are placeholders).' },
+  { id: 'l-exact', t: 'Exact or measured?', kind: 'exact', goal: 6, coach: 'Counted things and definitions are <b>exact</b> (infinite sig figs). Anything read from an instrument is <b>measured</b>.' },
+  { id: 'l-place', t: 'The estimated digit', kind: 'place', places: [1, 2], goal: 6, coach: 'The last digit you write is the one you estimated. In 12.50 mL it is the 0, in the hundredths place.' },
+  { id: 'l-round', t: 'Rounding', kind: 'round', ns: [2, 3], range: ['mid'], goal: 4, coach: 'Underline the last digit you keep, look at the next one: <b>5 to 9 rounds up, 0 to 4 stays</b>.' },
+  { id: 'l-math', t: 'Math rules', kinds: ['muldiv', 'addsub'], goal: 4, coach: '<b>× and ÷</b>: fewest sig figs. <b>+ and −</b>: fewest decimal places.' },
+  { id: 'l-read', t: 'Read and convert', kinds: ['read', 'prefix'], inst: ['ruler', 'cyl100'], goal: 4, coach: 'Read one digit past the marks (bottom of the meniscus). Smaller unit, bigger number: 0.25 g = 250 mg.' }];
+const LEVELS = [
+  { id: 'nonzero', t: 'Nonzero Nursery', kind: 'count', zk: ['plain'], ns: [2, 3, 4], goal: 10, lim: 3, sp: 1 },
+  { id: 'sandwich', t: 'Sandwich Shop', kind: 'count', zk: ['plain', 'interior'], ns: [2, 3, 4, 5], goal: 10, lim: 3, sp: 1 },
+  { id: 'leading', t: 'Leading Zero Lane', kind: 'count', zk: ['leading', 'plain'], ns: [1, 2, 3], goal: 12, lim: 3, sp: 1 },
+  { id: 'enddec', t: 'Point Makes It Count', kind: 'count', zk: ['trailDec', 'plain'], ns: [2, 3, 4], goal: 12, lim: 3, sp: 1.3 },
+  { id: 'endwhole', t: 'Placeholder Pass', kind: 'count', zk: ['trailWhole', 'wholePoint', 'trailDec'], ns: [1, 2, 3, 4], goal: 12, lim: 3, sp: 1.3, whole: true },
+  { id: 'zeromix', t: 'Zero Zone', kind: 'count', zk: ZK_ALL, ns: [2, 3, 4], goal: 14, lim: 3, sp: 1.6 },
+  { id: 'sci', t: 'Power Tower', kind: 'count', zk: ZK_ALL, sci: 0.6, ns: [2, 3, 4], goal: 12, lim: 3, sp: 1.6 },
+  { id: 'exact', t: 'Count or Measure?', kind: 'exact', goal: 12, lim: 3, sp: 1.4 },
+  { id: 'place', t: 'Guess the Last Digit', kind: 'place', places: [0, 1, 2, 3], goal: 12, lim: 3, sp: 1.4 },
+  { id: 'round', t: 'Round House', kind: 'round', ns: [1, 2, 3], range: ['mid', 'small'], goal: 8, lim: 3, sp: 1.2 },
+  { id: 'roundbig', t: 'Placeholder Peaks', kind: 'round', ns: [1, 2, 3], range: ['big', 'small'], goal: 8, lim: 3, sp: 1.4 },
+  { id: 'muldiv', t: 'Times Trouble', kind: 'muldiv', goal: 8, lim: 3, sp: 1.2 },
+  { id: 'addsub', t: 'Line Up the Points', kind: 'addsub', goal: 8, lim: 3, sp: 1.2 },
+  { id: 'math', t: 'Rule Switcher', kinds: ['muldiv', 'addsub'], goal: 10, lim: 3, sp: 1.5 },
+  { id: 'ruler', t: 'Ruler Run', kind: 'read', inst: ['ruler'], goal: 8, lim: 3, sp: 1.2 },
+  { id: 'glass', t: 'Meniscus Mesa', kind: 'read', inst: ['cyl10', 'cyl100', 'thermo'], goal: 8, lim: 3, sp: 1.3 },
+  { id: 'prefix', t: 'Prefix Pass', kind: 'prefix', goal: 8, lim: 3, sp: 1.3 },
+  { id: 'prefix2', t: 'Prefix to Prefix', kind: 'prefix', two: true, goal: 8, lim: 3, sp: 1.5 },
+  { id: 'boss', t: 'The Measurement Gauntlet', kinds: ['count', 'place', 'round', 'muldiv', 'addsub', 'read', 'prefix'], zk: ZK_WHOLE, sci: 0.3, whole: true, goal: 16, lim: 3, sp: 1.8 }];
+const RUSH = { id: 'rush', t: 'Slice Rush', kinds: ['count', 'exact', 'place', 'round', 'muldiv', 'addsub', 'read', 'prefix'], zk: ZK_WHOLE, sci: 0.3, whole: true, goal: Infinity, lim: 2, sp: 1.2, rush: true };
+const stars = (def, mistakes) => (mistakes === 0 ? 3 : mistakes <= 1 ? 2 : 1);
+const kindsOf = def => def.kinds || [def.kind];
+
+/* ---------- one wave of a level: a stream round (fixed target, ~7 numbers) or a burst (one question) ---------- */
+function wave(def, course, kindPref) { const kind = kindPref || pick(kindsOf(def));
+  if (isStream(kind)) { const sd = Object.assign({}, def, kind === 'count' && !def.zk ? { zk: ZK_ALL } : {}); const T = STREAM[kind].target(sd); const items = [];
+    const n = def.learn ? 5 : 7, wants = shuffle(['match', 'match', 'match', 'trap', 'trap', 'other', chance(0.5) ? 'match' : 'trap'].slice(0, n));
+    const seen = new Set();
+    for (const w of wants) for (let t = 0; t < 8; t++) { const it = STREAM[kind].item(sd, T, w) || STREAM[kind].item(sd, T, 'other'); if (!it || seen.has(nKey(it.n))) continue; seen.add(nKey(it.n)); items.push(Object.assign(it, { kind })); break; }
+    if (!items.some(i => i.ok)) { const it = STREAM[kind].item(sd, T, 'match'); if (it) items.push(Object.assign(it, { kind })); }
+    return { kind, stream: true, T, items }; }
+  for (let t = 0; t < 10; t++) { const q = BURST[kind](def, course); if (q) { q.items = shuffle([Object.assign({ ok: true, kind }, q.right), ...q.traps.map(x => Object.assign({ ok: false, kind }, x))]); return q; } }
+  return wave(def, course, 'count'); }
+
+/* ---------- Skill Check: 10 questions like the test, 4 choices each (the wrong ones are real slips) ---------- */
+const SKILL_PLAN = ['count', 'count', 'exact', 'place', 'round', 'round', 'muldiv', 'addsub', 'read', 'prefix'];
+function skillQ(kind, course, slip) { const def = { zk: ZK_WHOLE, sci: 0.3, whole: true, ns: [1, 2, 3, 4], kinds: [kind] };
+  for (let t = 0; t < 40; t++) {
+    if (isStream(kind)) { const T = STREAM[kind].target(def), right = STREAM[kind].item(def, T, 'match'); if (!right) continue;
+      const ch = [Object.assign(right, { ok: true })], seen = new Set([nKey(right.n)]);
+      for (let k = 0; k < 40 && ch.length < 4; k++) { const it = STREAM[kind].item(def, T, k < 25 ? 'trap' : 'other'); if (it && !seen.has(nKey(it.n))) { seen.add(nKey(it.n)); ch.push(it); } }
+      if (ch.length < 4) continue; if (slip && !ch.some(c => c.slip === slip) && t < 30) continue;
+      return { kind, T, stem: `Which one has ${T.kind === 'count' ? 'exactly <b>' + T.label + '</b>' : T.kind === 'exact' ? 'an <b>' + T.want + '</b> value' : 'its estimated digit in the <b>' + PLACE[T.p] + '</b> place'}?`, choices: shuffle(ch) }; }
+    const q = BURST[kind](def, course); if (!q || q.traps.length < 3) continue; if (slip && !q.traps.some(x => x.slip === slip) && t < 30) continue;
+    return Object.assign(q, { stem: q.ask, choices: shuffle([Object.assign({ ok: true }, q.right), ...q.traps.map(x => Object.assign({ ok: false }, x))]) }); }
+  return null; }
+function skillSet(course, due) { const plan = SKILL_PLAN.slice(), qs = [];
+  (due || []).slice(0, 4).forEach((m, i) => { plan[plan.lastIndexOf(m.kind) >= 0 ? plan.lastIndexOf(m.kind) : i] = m.kind; });
+  plan.forEach((k, i) => { const m = (due || []).find(x => x.kind === k); const q = skillQ(k, course, m && m.slip); if (q) qs.push(Object.assign(q, { again: !!m })); });
+  return qs; }
+/*CORE-END*/
+
+/* ============================== GAME SETTINGS ============================== */
+const GAME_ID='sigfigslice',GAME_NAME='Sig Fig Slice!',GAME_ICON='✂️',GAME_KEY='itsdrdan-sigfigslice';
+const COURSES=['3A','1A'];
+const PLAYLIST='PLEaxsqCAZKoCKsxdsJLMbZTqSuBQF2z2f';
+/* painted art (ART-BRIEF.md): each picture removes itself if it is not there yet */
+const ART=(n,cls,alt)=>`<img src="assets/${n}.webp" class="${cls||''}" alt="${alt||''}" onerror="this.remove()">`;
+const MODES=[{id:'learn',title:'Slice School',short:'8 short lessons, no limit',icon:'🎓',mb:'#e7f6e9',ma:'#7caf86',group:'Learn'},
+ {id:'levels',title:'Slice Levels',short:LEVELS.length+' levels, 3 stars each',icon:'✂️',mb:'#fff1d6',ma:'#d9a441',group:'Practice'},
+ {id:'rush',title:'Slice Rush',short:'Everything mixed, 3 lives, speeds up',icon:'⚡',mb:'#fde8ec',ma:'#d97a8f',group:'Test yourself'},
+ {id:'check',title:'Skill Check',short:'10 questions like the test',icon:'📝',mb:'#e9f4fb',ma:'#5f9bc4',group:'Test yourself'}];
+const GROUPS=['Learn','Practice','Test yourself'];
+/* videos: the same moments Sig Fig Sleuth and Prefix Power-Up link to */
+const VIDEO_FOR={sf_intro:['c3m2L5Ni3wk',154,'Significant Figures: reading a measurement'],sf_rules:['c3m2L5Ni3wk',349,'Significant Figures: the counting rules'],
+ sf_zeros:['c3m2L5Ni3wk',648,'Significant Figures: leading zeros'],sf_exact:['c3m2L5Ni3wk',859,'Significant Figures: exact numbers'],
+ round:['SsLd_YRnLtw',107,'Rounding Significant Figures'],sci_sf:['UCQq22qA-vo',363,'Scientific Notation shows sig figs'],
+ calc_mul:['ewjg7JtM_cA',289,'Sig figs when multiplying and dividing'],calc_add:['ewjg7JtM_cA',576,'Sig figs when adding and subtracting'],
+ prefix_conv:['s7Dr7FSQ4R8',735,'Examples of prefix conversions']};
+const TOUR_STEPS=[['#coursePick','Pick your class first.'],
+ ['#modes','Go in order: Slice School, then Slice Levels, then Slice Rush and the Skill Check. Mistakes you make anywhere come back in the Skill Check.'],
+ ['#lvRow','Lessons and levels. Your best stars show under each one.'],
+ ['#target','The target. Slice only the numbers that match it. Later waves ask one question: slice the one right answer.'],
+ ['#stagewrap','Swipe through a number to slice it, or tap it. A wrong slice, or a right one you let fall, freezes the game and shows why.'],
+ ['#actRow','⏸ Pause any time. 💡 Hint makes the right ones glow (half points).'],
+ ['#hud','Score, combo, slips left and your goal.'],
+ ['.sidecol','Your slice log: every slice and every miss with its reason. 🐢 Slow makes the numbers float slower.'],
+ ['#refPanel','The rules, the prefix table and Dr. Dan’s method cards.'],['#journey','Your XP, level and badges.']];
+
+/* ================================ ENGINE ================================ */
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches,FINE=matchMedia('(pointer:fine)').matches;
+const params=new URLSearchParams(location.search);
+let ui={};try{ui=JSON.parse(localStorage.getItem(GAME_KEY+'-ui')||'{}')}catch(e){}
+const saveUI=()=>{try{localStorage.setItem(GAME_KEY+'-ui',JSON.stringify(ui))}catch(e){}};
+ui.lv=ui.lv||{};
+const S={mode:MODES.some(m=>m.id===ui.mode)?ui.mode:'learn',course:COURSES.includes(ui.course)?ui.course:COURSES[0],lv:0,t0:Date.now()};
+const strip=h=>String(h).replace(/<[^>]+>/g,'').replace(/&amp;/g,'&');
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)}
+function confetti(){if(RM)return;if(window.ddParty&&ddParty.celebrate())return;const c=['#ff7d73','#70b7e8','#8fd8c8','#f7c968','#b9a3e6'];for(let i=0;i<50;i++){const p=document.createElement('i');p.className='confetti';p.style.left=Math.random()*100+'vw';p.style.background=c[i%5];p.style.animationDelay=Math.random()*.5+'s';document.body.appendChild(p);setTimeout(()=>p.remove(),3600)}}
+function sr(t){const e=$('sr');e.textContent='';setTimeout(()=>e.textContent=strip(t),30)}
+const card=id=>window.ddMethod&&ddMethod.has(id)?ddMethod.html(id):'';
+/* ---------- sound (made in code; ?mute=1 silences it through embed.js) ---------- */
+let AC=null,SND=ui.snd!==false;
+function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended'&&!window.ddMuted)AC.resume().catch(()=>{});return AC}
+function tone(f,d,type,v,when,f2){const a=ac();if(!a||!SND)return;const t=a.currentTime+(when||0),o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v||.05,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d+.03)}
+function sfx(k,n){if(!SND)return;try{if(k==='swish')tone(900,.09,'triangle',.018,0,300);
+ else if(k==='good')[0,7].forEach((s,i)=>tone(660*Math.pow(2,(s+Math.min(n||0,10))/12),.14,'triangle',.05,i*.05));
+ else if(k==='bad'){tone(180,.25,'sawtooth',.03);tone(120,.3,'sine',.04,.05)}else if(k==='drop')tone(420,.3,'sine',.04,0,160);
+ else if(k==='win')[0,4,7,12,16,19].forEach((s,i)=>tone(523*Math.pow(2,s/12),.25,'triangle',.06,i*.09));else if(k==='wave')tone(740,.12,'sine',.03)}catch(e){}}
+/* ---------- journey (XP, badges, stars, mistakes that come back) ---------- */
+const JK=GAME_KEY+'-journey',jBlank=()=>({v:1,xp:0,right:0,bestCombo:0,learn:{},lv:{},rush:0,check:0,mist:[],fixed:0,rules:{}});
+let J=jBlank();try{J=Object.assign(jBlank(),JSON.parse(localStorage.getItem(JK)||'{}'))}catch(e){}
+const BADGES=[['first','✂️','First Slice','Slice a right one',j=>j.right>=1],['fifty','🏅','Fifty Slices','50 right slices',j=>j.right>=50],['twohundred','💎','Slice Master','200 right slices',j=>j.right>=200],
+ ['combo','🔥','Combo 10','10 right in a row',j=>j.bestCombo>=10],['school','🎓','Graduate','Finish Slice School',j=>LEARN.every(l=>j.learn[l.id])],
+ ['zero','0️⃣','Zero Hero','3 stars on Zero Zone',j=>j.lv.zeromix>=3],['point','•','Point Taken','3 stars on Placeholder Pass',j=>j.lv.endwhole>=3],
+ ['rules','➗','Rule Switcher','3 stars on Rule Switcher',j=>j.lv.math>=3],['reader','📏','Sharp Eye','Clear Ruler Run and Meniscus Mesa',j=>j.lv.ruler>=1&&j.lv.glass>=1],
+ ['prefix','🔁','Prefix Pro','Clear both prefix levels',j=>j.lv.prefix>=1&&j.lv.prefix2>=1],['stars','⭐','Three Stars','3 stars on any level',j=>Object.values(j.lv).some(s=>s>=3)],
+ ['all','🏆','Gauntlet Runner','Clear all '+LEVELS.length+' levels',j=>LEVELS.every(l=>j.lv[l.id])],['rush','⚡','Rush Hour','500 in Slice Rush',j=>j.rush>=500],
+ ['check','📝','Test Ready','9 or 10 on a Skill Check',j=>j.check>=9],['fix','🔁','Comeback','Fix 10 old mistakes',j=>j.fixed>=10]];
+function saveJ(){try{localStorage.setItem(JK,JSON.stringify(J))}catch(e){}}
+function renderJ(){const l=Math.floor(J.xp/100)+1,i=J.xp%100;$('jChip').textContent=`Level ${l} • ${J.xp} XP`;$('lvl').textContent='Level '+l;$('xpFill').style.width=i+'%';$('xpTxt').textContent=i+' / 100 XP';
+ $('badges').innerHTML=BADGES.map(([id,em,t,d])=>`<div class="bdg ${J.badges&&J.badges[id]?'got':''}"><span class="em" aria-hidden="true">${em}</span><div class="bt"><b>${t}</b>${d}</div></div>`).join('')}
+function badgeCheck(){J.badges=J.badges||{};BADGES.forEach(([id,em,t,,ok])=>{if(!J.badges[id]&&ok(J)){J.badges[id]=1;toast('Badge earned: '+em+' '+t)}});saveJ();renderJ()}
+function xp(n){const before=Math.floor(J.xp/100);J.xp+=n;if(Math.floor(J.xp/100)>before)toast('Level up!')}
+function addMist(kind,slip){if(!slip||slip==='other'&&kind!=='count')return;const m=J.mist.find(x=>x.kind===kind&&x.slip===slip);if(m){m.n++;m.d=Date.now()}else J.mist.push({kind,slip,n:1,d:Date.now()});
+ J.mist.sort((a,b)=>b.d-a.d);J.mist=J.mist.slice(0,12);saveJ()}
+/* ---------- stats (track.js): one ddTrack per slice decision ---------- */
+function track(o){try{if(window.ddTrack)ddTrack(Object.assign({game:GAME_ID,course:S.course,mode:MODES.find(m=>m.id===S.mode).title,sec:Math.round((Date.now()-S.t0)/1000)},o))}catch(e){}S.t0=Date.now()}
+
+/* ============================== THE STAGE (canvas) ============================== */
+const cv=$('stage'),ctx=cv.getContext('2d');let CW=0,CH=0,DPR=1;
+const COLS=[['#8fd8c8','#2f8a7a'],['#ffd38f','#c08a2a'],['#b9c8ff','#4a62c4'],['#ffb3c1','#c4506a'],['#c6f0a0','#5f9a2e'],['#e3c4ff','#8a52c4']];
+function sizeStage(force){const w=Math.round($('stagewrap').clientWidth||340);if(!force&&w===CW&&G.run)return;
+ const phone=innerWidth<700;let h=phone?Math.min(w*1.28,innerHeight*0.62):Math.min(w*0.86,560);h=Math.max(330,Math.round(h));
+ DPR=Math.min(2,window.devicePixelRatio||1);if(w===CW&&h===CH)return;
+ /* keep flying numbers where they were, in proportion */
+ if(CW&&CH)for(const o of G.objs){o.x*=w/CW;o.y*=h/CH;o.vx*=w/CW;o.vy*=h/CH;o.g*=h/CH}
+ CW=w;CH=h;cv.width=w*DPR;cv.height=h*DPR;cv.style.height=h+'px';ctx.setTransform(DPR,0,0,DPR,0,0);FS=CW<420?17:CW<520?19:21;draw()}
+let FS=19;
+const G={run:false,frozen:false,paused:false,def:null,objs:[],parts:[],trail:[],queue:[],w:null,wn:0,score:0,combo:0,right:0,mist:0,lives:3,spawnT:0,next:0,hint:false,last:0,label:0,ended:false,floats:[]};
+const speed=()=>{const d=G.def;let s=d.rush?Math.min(2.7,1.2+G.right*0.035):d.sp||1;if(d.learn)s*=0.78;if(ui.slow)s*=0.7;return s};
+/* the instrument zone: vertical scales sit in a left column, the ruler in a top band; numbers fly in the rest */
+function zone(){const w=G.w;if(!w||w.kind!=='read')return null;const I=INST[w.inst];return I.orient==='v'?{x:0,y:0,w:Math.max(112,CW*0.34),h:CH,v:1}:{x:0,y:0,w:CW,h:Math.min(130,CH*0.28),v:0}}
+/* text of a number, in parts: [text, kind] kind: '' main, 's' superscript, 'u' unit */
+function parts(n){const p=[];if(n.e==null)p.push([cm(n.c),'']);else{p.push([n.c.replace('-','−')+' × 10','']);p.push([String(n.e).replace('-','−'),'s'])}if(n.u)p.push([' '+n.u,'u']);return p}
+function fontOf(k){return k==='s'?`800 ${Math.round(FS*.62)}px system-ui,-apple-system,Segoe UI,sans-serif`:k==='u'?`700 ${Math.round(FS*.78)}px system-ui,-apple-system,Segoe UI,sans-serif`:`900 ${FS}px system-ui,-apple-system,Segoe UI,sans-serif`}
+function measure(ps){let w=0;for(const [t,k] of ps){ctx.font=fontOf(k);w+=ctx.measureText(t).width}return w}
+function makeObj(it,x0,apex,T,ty,hold){const ps=parts(it.n),tw=measure(ps),w=Math.min(CW-12,tw+34),h=FS*2.15,rows=ty!=null,H=rows?CH+h-ty:apex*CH,g=rows?2*H/(T*T):8*H/(T*T);
+ const z=zone();let lo=w/2+6,hi=CW-w/2-6;if(z&&z.v)lo=Math.min(hi,z.w+w/2+6);x0=Math.max(lo,Math.min(hi,x0));const x1=Math.max(lo,Math.min(hi,x0+(Math.random()-.5)*CW*(rows?.04:.3)));
+ G.label=G.label%9+1;return{it,ps,tw,w,h,x:x0,y:CH+h,vx:(x1-x0)/T,vy:rows?-2*H/T:-4*H/T,g,hold:rows?hold:0,col:COLS[(G.wn*3+G.objs.length)%COLS.length],rot:(Math.random()-.5)*.12,vr:(Math.random()-.5)*.25,alive:true,sliced:false,label:G.label,wave:G.wn,fade:0}}
+/* stream numbers fly in arcs; a burst's answers rise to their own rows (never on top of each other), hover, then fall */
+function launch(it,i,n,row){const sp=speed(),burst=!G.w.stream,z=zone();
+ if(burst){const top=(z&&!z.v?z.h:0)+FS*1.6,bot=CH*.8,ty=top+(row+.5)*(bot-top)/n,lo=z&&z.v?z.w:0,x=lo+(CW-lo)*(.18+.64*(i+.2+Math.random()*.6)/n);
+  const hold=(4.6/Math.pow(sp,.6))*(G.def.learn?1.25:1)*(ui.slow?1.4:1),o=makeObj(it,x,0,1.05+row*.12,ty,hold);G.objs.push(o);return}
+ let T=3.6/Math.pow(sp,.65)*(G.def.learn?1.1:1),apex=.5+Math.random()*.3;
+ if(z&&!z.v)apex=Math.min(apex,(CH-z.h-FS*2.6)/CH);
+ G.objs.push(makeObj(it,CW*(.12+Math.random()*.76),apex,T))}
+/* ---------- waves ---------- */
+function nextWave(){const d=G.def;let kindPref=null;
+ if(d.rush&&J.mist.length&&Math.random()<.3){const m=J.mist[Math.floor(Math.random()*J.mist.length)];if(kindsOf(d).includes(m.kind))kindPref=m.kind}
+ const w=wave(d,S.course,kindPref);G.w=w;G.wn++;G.hint=false;G.resolved=false;
+ if(w.stream){G.queue=w.items.slice();G.spawnT=.35}else{G.queue=[];const rows=shuffle(w.items.map((_,i)=>i));w.items.forEach((it,i)=>launch(it,i,w.items.length,rows[i]))}
+ showTarget();sfx('wave');$('target').classList.remove('flash');void $('target').offsetWidth;$('target').classList.add('flash');video(KIND[w.kind].v)}
+function targetText(){const w=G.w;if(!w)return['Ready?',''];if(w.stream)return[w.T.html,G.def.learn?strip(G.def.coach):''];
+ return[w.ask.replace(/ = \?$/,' = <b>?</b>'),{round:'Slice the right rounded answer.',muldiv:'× and ÷: slice the answer with the right sig figs.',addsub:'+ and −: slice the answer with the right decimal places.',read:'Slice the right reading.',prefix:'Slice the right conversion.'}[w.kind]]}
+function showTarget(extra){const [a,b]=targetText();$('tq').innerHTML=a;$('th').innerHTML=extra||b;sr(strip(a))}
+function hintText(){const w=G.w;if(!w)return'';if(w.stream)return{count:'💡 Start at the first nonzero digit. Zeros at the end count only with a decimal point.',exact:'💡 Counted or defined → exact. Read from an instrument → measured.',place:'💡 Look at the LAST digit written, even if it is a zero.'}[w.kind];
+ if(w.kind==='round')return`💡 Underline sig fig #${w.n}, then look at the digit after it.`;if(w.kind==='muldiv')return`💡 × and ÷ keep the FEWEST sig figs: ${w.mn} here.`;
+ if(w.kind==='addsub')return`💡 + and − keep the FEWEST decimal places: the ${PLACE[w.mn]} here.`;if(w.kind==='read'){const I=INST[w.inst];return`💡 Each small line is ${I.minor} ${I.unit}. Read one digit past the lines${I.meniscus?', at the bottom of the curve':''}.`}
+ return'💡 '+strip(w.right.why).split('.')[0]+'.'}
+/* ---------- play loop ---------- */
+function loop(t){if(!G.run){draw();return}const dt=Math.min(.05,(t-(G.last||t))/1000);G.last=t;
+ if(!G.frozen&&!G.paused)update(dt);else{G.trail=G.trail.filter(p=>t-p.t<160)}draw();requestAnimationFrame(loop)}
+function update(dt){const now=performance.now();
+ if(G.w&&G.w.stream&&G.queue.length){G.spawnT-=dt;if(G.spawnT<=0){launch(G.queue.shift());G.spawnT=(1.15+Math.random()*.45)/Math.pow(speed(),.7)*(G.def.learn?1.2:1)}}
+ for(const o of G.objs){if(o.hold>0&&o.vy>=0){if(!o.held){o.held=1;o.g0=o.g;o.g=0;o.vy=0;o.vx*=.3;o.bob=Math.random()*6}o.hold-=dt;o.bob+=dt*2.2;o.y+=Math.sin(o.bob)*.25;if(o.hold<=0)o.g=o.g0*.7}
+  o.vy+=o.g*dt;o.x+=o.vx*dt;o.y+=o.vy*dt;o.rot+=o.vr*dt;if(o.fade)o.fade+=dt;
+  if(o.alive&&!o.sliced&&o.vy>0&&o.y-o.h/2>CH+4){o.alive=false;if(o.it.ok&&!o.fade&&o.wave===G.wn&&!G.resolved)return missed(o)}}
+ G.objs=G.objs.filter(o=>o.alive&&!(o.fade>.6)&&!(o.sliced));
+ for(const p of G.parts){p.vy+=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.r+=p.vr*dt;p.t+=dt}G.parts=G.parts.filter(p=>p.t<(p.life||.9)&&p.y<CH+80);
+ G.floats=G.floats.filter(f=>(f.t+=dt)<1);G.trail=G.trail.filter(p=>now-p.t<160);
+ /* wave over? */
+ if(G.w&&!G.queue.length&&!G.objs.some(o=>o.wave===G.wn)&&!G.ended){G.next=(G.next||0)+dt;if(G.next>.45){G.next=0;nextWave()}}}
+/* ---------- drawing ---------- */
+function gemPath(w,h){const k=Math.min(12,h*.3);ctx.beginPath();ctx.moveTo(-w/2,0);ctx.lineTo(-w/2+k,-h/2);ctx.lineTo(w/2-k,-h/2);ctx.lineTo(w/2,0);ctx.lineTo(w/2-k,h/2);ctx.lineTo(-w/2+k,h/2);ctx.closePath()}
+function drawGem(o,glow){const w=o.w,h=o.h;gemPath(w,h);const gr=ctx.createLinearGradient(0,-h/2,0,h/2);gr.addColorStop(0,'#ffffff');gr.addColorStop(.18,o.col[0]);gr.addColorStop(1,o.col[0]);
+ if(glow){ctx.shadowColor='#ffe37a';ctx.shadowBlur=22}ctx.fillStyle=gr;ctx.fill();ctx.shadowBlur=0;ctx.lineWidth=glow?4:2.5;ctx.strokeStyle=glow?'#ffd23f':o.col[1];ctx.stroke();
+ ctx.fillStyle='#ffffff55';ctx.beginPath();ctx.moveTo(-w/2+12,-h/2+3);ctx.lineTo(w/2-14,-h/2+3);ctx.lineTo(w/2-22,-h/2+h*.3);ctx.lineTo(-w/2+18,-h/2+h*.3);ctx.closePath();ctx.fill();
+ let x=-o.tw/2;ctx.textBaseline='middle';ctx.fillStyle='#14212b';for(const [t,k] of o.ps){ctx.font=fontOf(k);ctx.fillStyle=k==='u'?'#3c4a55':'#14212b';ctx.fillText(t,x,k==='s'?-FS*.32:1);x+=ctx.measureText(t).width}
+ if(FINE&&o.label){ctx.font=`800 ${Math.round(FS*.56)}px system-ui`;ctx.fillStyle='#263840';ctx.beginPath();ctx.arc(w/2-4,-h/2+2,FS*.45,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText(o.label,w/2-4,-h/2+3);ctx.textAlign='left'}}
+function draw(){if(!CW)return;ctx.clearRect(0,0,CW,CH);const bg=ctx.createLinearGradient(0,0,0,CH);bg.addColorStop(0,'#1b2a36');bg.addColorStop(1,'#0f1820');ctx.fillStyle=bg;ctx.fillRect(0,0,CW,CH);
+ ctx.strokeStyle='#ffffff0d';ctx.lineWidth=1;for(let y=CH;y>0;y-=36){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(CW,y);ctx.stroke()}
+ const z=zone();if(z)drawInst(ctx,G.w,z.x,z.y,z.w,z.h);
+ for(const o of G.objs){ctx.save();ctx.translate(o.x,o.y);ctx.rotate(o.rot);ctx.globalAlpha=o.fade?Math.max(0,1-o.fade/.6):1;drawGem(o,G.hint&&o.it.ok&&o.wave===G.wn);ctx.restore()}
+ for(const p of G.parts){ctx.save();ctx.globalAlpha=Math.max(0,1-p.t/(p.life||.9));ctx.translate(p.x,p.y);ctx.rotate(p.r);
+  if(p.half){ctx.beginPath();ctx.rect(-p.o.w,p.half<0?-p.o.h:0,p.o.w*2,p.o.h);ctx.clip();drawGem(p.o,false)}else{ctx.fillStyle=p.c;ctx.fillRect(-3,-3,6,6)}ctx.restore()}
+ for(const f of G.floats){ctx.globalAlpha=1-f.t;ctx.font=`900 ${FS}px system-ui`;ctx.textAlign='center';ctx.fillStyle=f.c;ctx.fillText(f.s,f.x,f.y-f.t*40);ctx.textAlign='left';ctx.globalAlpha=1}
+ if(G.trail.length>1){const now=performance.now();ctx.lineCap='round';ctx.lineJoin='round';for(let i=1;i<G.trail.length;i++){const a=G.trail[i-1],b=G.trail[i],k=Math.max(0,1-(now-b.t)/160);
+  ctx.strokeStyle=`rgba(255,255,255,${.85*k})`;ctx.lineWidth=2+7*k;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}}
+ if(!G.run&&!G.w){ctx.fillStyle='#cfe6f5';ctx.font=`800 ${FS}px system-ui`;ctx.textAlign='center';ctx.fillText('✂️',CW/2,CH/2);ctx.textAlign='left'}}
+/* ---------- instruments, drawn in code (marks match the lab manual: one digit past the smallest marks) ---------- */
+function drawInst(c,q,X,Y,W,H){const I=INST[q.inst],minor=Number(I.minor),k=q.k,v=(k+q.e/10);c.save();c.beginPath();c.rect(X,Y,W,H);c.clip();
+ c.fillStyle='#f4f1e8';c.fillRect(X,Y,W,H);c.fillStyle='#5c6a75';c.font=`700 ${Math.max(11,Math.round(FS*.6))}px system-ui`;c.textBaseline='top';
+ const lab=(m)=>{const val=m*minor;return(Math.round(val*100)/100).toString()};
+ if(I.orient==='h'){/* ruler band: zoomed window of 22 mm */const n=22,from=k-10,px=W/n,base=Y+H*.18;
+  c.fillStyle='#f0c75e';c.fillRect(X,Y+H*.62,(v-from)*px,H*.22);c.strokeStyle='#9a7420';c.lineWidth=2;c.strokeRect(X-2,Y+H*.62,(v-from)*px+2,H*.22);
+  c.fillStyle='#e9e2cc';c.fillRect(X,base,W,H*.42);c.strokeStyle='#263840';c.lineWidth=1.5;
+  for(let m=from;m<=from+n;m++){const x=X+(m-from)*px,big=m%10===0,mid=m%5===0;c.beginPath();c.moveTo(x,base);c.lineTo(x,base+(big?H*.22:mid?H*.16:H*.1));c.stroke();if(big){c.fillStyle='#263840';c.font=`800 ${Math.round(FS*.72)}px system-ui`;c.textAlign='center';c.fillText(lab(m),x,base+H*.235);c.textAlign='left'}}
+  c.fillStyle='#5c6a75';c.font=`700 ${Math.round(FS*.55)}px system-ui`;c.fillText('🔍 zoomed in · cm',X+6,Y+4)}
+ else{/* vertical scale: zoomed window of 20 marks */const n=20,from=k-9,py=(H*.82)/n,yOf=m=>Y+H*.91-(m-from)*py,tx=X+W*.18,tw=W*.5;
+  c.fillStyle='#ffffff';c.fillRect(tx,Y,tw,H);
+  if(I.meniscus){const yb=yOf(v),dep=.4*py;c.fillStyle='#9fd3f5';c.beginPath();c.moveTo(tx,yb-dep);c.quadraticCurveTo(tx+tw/2,yb+dep,tx+tw,yb-dep);c.lineTo(tx+tw,Y+H);c.lineTo(tx,Y+H);c.closePath();c.fill();
+   c.strokeStyle='#2f78b0';c.lineWidth=2;c.beginPath();c.moveTo(tx,yb-dep);c.quadraticCurveTo(tx+tw/2,yb+dep,tx+tw,yb-dep);c.stroke()}
+  else{const yb=yOf(v);c.fillStyle='#d9483b';c.fillRect(tx+tw*.4,yb,tw*.2,Y+H-yb)}
+  c.strokeStyle='#263840';c.lineWidth=1.5;for(let m=from;m<=from+n+1;m++){const y=yOf(m),big=m%10===0,mid=m%5===0;c.beginPath();c.moveTo(tx+tw,y);c.lineTo(tx+tw-(big?tw*.6:mid?tw*.4:tw*.22),y);c.stroke();
+   if(big){c.fillStyle='#263840';c.font=`800 ${Math.round(FS*.72)}px system-ui`;c.textBaseline='middle';c.fillText(lab(m),tx+tw+4,y);c.textBaseline='top'}}
+  c.strokeStyle='#8a9aa6';c.lineWidth=2;c.strokeRect(tx,Y-2,tw,H+4);c.fillStyle='#5c6a75';c.font=`700 ${Math.round(FS*.55)}px system-ui`;c.fillText('🔍 '+I.unit,X+4,Y+4)}
+ c.restore()}
+/* ---------- slicing ---------- */
+function pt(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*CW/r.width,y:(e.clientY-r.top)*CH/r.height}}
+function inObj(o,p){const dx=p.x-o.x,dy=p.y-o.y,c=Math.cos(-o.rot),s=Math.sin(-o.rot),x=dx*c-dy*s,y=dx*s+dy*c;return Math.abs(x)<=o.w/2+4&&Math.abs(y)<=o.h/2+6}
+function segHit(o,a,b){const d=Math.hypot(b.x-a.x,b.y-a.y),n=Math.max(1,Math.ceil(d/6));for(let i=0;i<=n;i++){const p={x:a.x+(b.x-a.x)*i/n,y:a.y+(b.y-a.y)*i/n};if(inObj(o,p))return true}return false}
+let ptr=null;
+cv.addEventListener('pointerdown',e=>{if(!G.run||G.frozen||G.paused)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}ac();const p=pt(e);ptr={p,id:e.pointerId};p.t=performance.now();G.trail=[p];
+ const o=[...G.objs].reverse().find(o=>o.alive&&!o.fade&&inObj(o,p));if(o)slice(o,0)});
+cv.addEventListener('pointermove',e=>{if(!ptr||ptr.id!==e.pointerId||!G.run||G.frozen||G.paused)return;e.preventDefault();const p=pt(e);p.t=performance.now();const a=ptr.p;G.trail.push(p);if(G.trail.length>14)G.trail.shift();
+ if(Math.hypot(p.x-a.x,p.y-a.y)>8)sfx('swish');const ang=Math.atan2(p.y-a.y,p.x-a.x);
+ for(const o of G.objs)if(o.alive&&!o.sliced&&!o.fade&&segHit(o,a,p)){slice(o,ang);if(G.frozen)break}if(ptr)ptr.p=p});
+['pointerup','pointercancel','lostpointercapture'].forEach(t=>cv.addEventListener(t,()=>{ptr=null}));
+function burstParts(o,ang){if(RM){return}const nx=-Math.sin(ang),ny=Math.cos(ang);
+ [-1,1].forEach(h=>G.parts.push({half:h,o,x:o.x,y:o.y,vx:o.vx*.3+nx*h*90,vy:Math.min(o.vy,0)*.3+ny*h*90-60,g:900,r:ang,vr:h*2,t:0,life:.7}));
+ for(let i=0;i<10;i++)G.parts.push({x:o.x,y:o.y,vx:(Math.random()-.5)*360,vy:-Math.random()*300,g:900,r:0,vr:5,t:0,life:.8,c:o.col[0]})}
+function slice(o,ang){o.sliced=true;o.alive=false;burstParts(o,ang);if(o.it.ok)return good(o);bad(o)}
+function good(o){const w=G.w,it=o.it;G.combo++;G.right++;J.right++;J.bestCombo=Math.max(J.bestCombo,G.combo);const pts=Math.round((G.hint?5:10)*(1+Math.min(G.combo-1,10)*.1));G.score+=pts;
+ G.floats.push({s:'+'+pts,x:o.x,y:o.y,t:0,c:'#ffe37a'});sfx('good',G.combo);xp(G.hint?1:2);log(true,it,strip(it.why));track({topic:KIND[it.kind].t,correct:true});
+ if(!w.stream&&o.wave===G.wn){G.resolved=true;G.objs.forEach(x=>{if(x.wave===G.wn&&x!==o)x.fade=.01})}
+ if(G.def.learn||!w.stream)$('th').innerHTML='✅ '+it.why;hud();
+ if(!G.def.rush&&G.right>=G.def.goal&&!G.ended){G.ended=true;setTimeout(()=>{G.run=false;winLevel()},650)}}
+function bad(o){const it=o.it,w=G.w;G.combo=0;sfx('bad');addMist(it.kind,it.slip);track({topic:KIND[it.kind].t,correct:false,slip:it.slip||'other'});
+ const msg=w.stream?STREAM[it.kind].wrongMsg(it,w.T):it.why+(w.kind==='read'||w.kind==='prefix'?'':' Look again for the right one.');
+ log(false,it,strip(msg));costSlip();freeze('✂️ Not that one',it,msg)}
+function missed(o){const it=o.it,w=G.w;G.combo=0;sfx('drop');addMist(it.kind,w.stream?(it.kind==='count'?'missed':'missed'):'missed');track({topic:KIND[it.kind].t,correct:false,slip:'missed'});
+ const msg=w.stream?STREAM[it.kind].missMsg(it,w.T):'The right answer got away: '+it.why;if(!w.stream)G.resolved=true;
+ log(false,it,'Let it fall. '+strip(msg),true);costSlip();freeze('⬇️ That one matched',it,msg)}
+function costSlip(){if(G.def.learn)return;if(G.def.rush)G.lives--;else G.mist++;hud()}
+const outOfSlips=()=>!G.def.learn&&(G.def.rush?G.lives<=0:G.mist>G.def.lim);
+function freeze(title,it,msg){G.frozen=true;ptr=null;const w=G.w,count=it.kind==='count';
+ const big=count?hlNum(it.n):nHTML(it.n),mid=KIND[it.kind].m;
+ ovShow(`<p class="ovk">${title}</p><div class="big">${big}</div><div class="why bad">🔎 ${msg}</div>${count?'<p class="legend"><b>Green</b> digits count; <s>gray</s> ones are placeholders.</p>':''}${card(mid)}
+ <button type="button" class="dd-btn dd-wide" id="goOn">${outOfSlips()?'See how you did →':'Keep slicing ▶'}</button>`,w.kind==='read');sr(strip(msg));
+ const go=()=>{ovHide();G.frozen=false;G.last=0;if(outOfSlips()){G.run=false;G.ended=true;G.def.rush?endRush():loseLevel()}};$('goOn').onclick=go;setTimeout(()=>$('goOn')&&$('goOn').focus({preventScroll:true}),60);hud()}
+/* ---------- overlay ---------- */
+function ovShow(h,low){const ov=$('ov');$('ovBox').innerHTML=h;ov.classList.remove('hidden');ov.classList.toggle('low',!!low);if(window.ddView&&innerWidth<700)ddView.reveal($('stagewrap'),{block:'nearest'})}
+function ovHide(){$('ov').classList.add('hidden')}
+/* ---------- HUD, log ---------- */
+function hud(){const d=G.def;if(!d)return;const set=(id,v)=>{const e=$(id);if(e.textContent!==String(v)){e.textContent=v;const p=e.parentElement;p.classList.remove('pop');void p.offsetWidth;p.classList.add('pop')}};
+ set('hScore',G.score);set('hCombo',G.combo);$('hLivesL').textContent=d.rush?'❤️ Lives':d.learn?'💔 Slips':'💔 Slips left';set('hLives',d.rush?G.lives:d.learn?'∞':Math.max(0,d.lim-G.mist));
+ $('goal').innerHTML=d.rush?`⚡ Slice Rush: survive and score <span class="gp">best ${J.rush}</span>`:`🎯 Slice ${d.goal} right ones<span class="gp">${Math.min(G.right,d.goal)} / ${d.goal}</span>`}
+function log(ok,it,why,fell){const L=$('log');const li=document.createElement('li');li.className=ok?'':'miss';
+ li.innerHTML=`${ok?'✅':fell?'⬇️':'❌'} <b>${it.kind==='count'?hlNum(it.n):nHTML(it.n)}</b> <span class="lw">${esc(why)}</span>`;L.querySelector('.empty')?.remove();L.prepend(li);while(L.children.length>10)L.lastChild.remove()}
+function clearLog(){$('log').innerHTML='<li class="empty">Slice something to start your log.</li>'}
+
+/* ============================== MODES, LEVELS ============================== */
+const lvList=()=>S.mode==='learn'?LEARN:S.mode==='levels'?LEVELS:null;
+function lvGet(m){const v=ui.lv[m],L=m==='learn'?LEARN:LEVELS;const i=L.findIndex(l=>l.id===v);return i<0?0:i}
+function lvSet(m,i){const L=m==='learn'?LEARN:LEVELS;if(L[i]){ui.lv[m]=L[i].id;saveUI()}}
+function buildModes(){const fresh=!J.xp;$('modes').innerHTML=GROUPS.map(g=>[g,MODES.filter(m=>m.group===g)]).filter(([,ms])=>ms.length).map(([g,ms],gi)=>`<div class="dd-mgroup" style="--n:${ms.length}"><h3 class="dd-group"><i>${gi+1}</i>${g}</h3>`+ms.map(m=>`<button type="button" class="mode ${m.id===S.mode?'on':''}" aria-pressed="${m.id===S.mode}" data-m="${m.id}" style="--mb:${m.mb};--ma:${m.ma}"><span class="ic">${m.icon}</span><b>${m.title}${fresh&&m===MODES[0]?'<span class="dd-start">Start here</span>':''}</b><small>${m.short}</small></button>`).join('')+'</div>').join('');
+ $('modes').querySelectorAll('.mode').forEach(b=>b.onclick=()=>{S.mode=b.dataset.m;ui.mode=S.mode;saveUI();buildModes();setup();goTop()})}
+function buildCourses(){$('coursePick').innerHTML=COURSES.map(c=>`<button type="button" class="${c===S.course?'on':''}" aria-pressed="${c===S.course}" data-c="${c}">CHEM ${c}</button>`).join('');
+ $('coursePick').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.course=b.dataset.c;ui.course=S.course;saveUI();buildCourses();buildRef();setup()})}
+function buildLv(){const L=lvList();if(!L){$('lvRow').innerHTML='';return}const st=S.mode==='learn'?J.learn:J.lv;
+ $('lvRow').innerHTML=L.map((l,i)=>`<button type="button" class="lv ${i===S.lv?'on':''}" aria-pressed="${i===S.lv}" data-i="${i}" title="${esc(l.t)}" aria-label="${S.mode==='learn'?'Lesson':'Level'} ${i+1}: ${esc(l.t)}${st[l.id]?', done':''}">${i+1}<small>${S.mode==='learn'?(st[l.id]?'✓':''):('★'.repeat(st[l.id]||0)||'·')}</small></button>`).join('');
+ $('lvRow').querySelectorAll('.lv').forEach(b=>b.onclick=()=>{S.lv=+b.dataset.i;lvSet(S.mode,S.lv);setup()});
+ const on=$('lvRow').querySelector('.lv.on');if(on){const r=$('lvRow');r.scrollLeft=Math.max(0,on.offsetLeft-r.clientWidth/2)}}
+function goTop(){if(window.ddView){ddView.toQuestion($('practice'),{behavior:'auto'});if(!ddView.inCanvas())setTimeout(()=>ddView.toQuestion($('practice'),{behavior:'auto'}),250)}}
+function reset(def){Object.assign(G,{run:false,frozen:false,paused:false,def,objs:[],parts:[],trail:[],queue:[],w:null,wn:0,score:0,combo:0,right:0,mist:0,lives:3,hint:false,ended:false,floats:[],next:0,resolved:false});ptr=null;$('pauseBtn').textContent='⏸ Pause'}
+function setup(){ovHide();$('practice').classList.toggle('quiz',S.mode==='check');const m=MODES.find(x=>x.id===S.mode);$('modeTitle').textContent=m.title;
+ if(S.mode==='check'){reset(null);G.def=null;buildLv();return quizIntro()}
+ if(S.mode==='learn'||S.mode==='levels')S.lv=lvGet(S.mode);
+ const def=S.mode==='rush'?RUSH:Object.assign({learn:S.mode==='learn'},lvList()[S.lv]);reset(def);buildLv();hud();clearLog();sizeStage(true);
+ $('tq').innerHTML=S.mode==='rush'?'⚡ Everything mixed':esc(def.t);$('th').textContent=S.mode==='learn'?strip(def.coach):'';draw();video(KIND[kindsOf(def)[0]].v);
+ const kinds=kindsOf(def),mid=KIND[kinds[0]].m;
+ let h=`<p class="ovk">${S.mode==='learn'?'Slice School · Lesson '+(S.lv+1):S.mode==='levels'?'Slice Levels · Level '+(S.lv+1):'Test yourself'}</p><h3 id="ovT">${esc(def.t)}</h3>`;
+ if(def.coach)h+=`<p>${def.coach}</p>`;
+ if(S.mode==='levels')h+=`<p>${kinds.map(k=>KIND[k].t).join(' · ')}</p>`;
+ if(S.mode==='rush')h+=`<p>Every kind of wave, faster and faster. 3 lives: a wrong slice or a right one you let fall costs one.${J.mist.length?' 🔁 Your old mistakes come back more often.':''}</p>`;
+ h+=`<p class="ovgoal">🎯 ${def.rush?'Survive! Best: '+J.rush:`Slice ${def.goal} right ones`}${def.learn||def.rush?'':` · ${def.lim} slips allowed`}</p>${kinds.length===1?card(mid):''}<button type="button" class="dd-btn dd-wide" id="goBtn">Start ▶</button>`;
+ ovShow(h);$('goBtn').onclick=start}
+function start(){ovHide();ac();if(window.ddView)ddView.reveal($('target'),{block:'start'});G.run=true;G.last=0;S.t0=Date.now();nextWave();hud();requestAnimationFrame(loop)}
+function winLevel(){const d=G.def;sfx('win');let h;
+ if(d.learn){J.learn[d.id]=1;xp(20);const i=S.lv,last=i===LEARN.length-1;
+  h=`<p class="ovk">Lesson ${i+1} done</p><h3 id="ovT">✅ ${esc(d.t)}</h3><p style="text-align:center">${G.right} right slices${G.mist?'':''}.</p><button type="button" class="dd-btn dd-wide" id="nxBtn">${last?'Go to Slice Levels ✂️':'Next lesson →'}</button><div class="row2"><button type="button" class="dd-btn-quiet" id="agBtn">Play again ↻</button></div>`;
+  endOv(h,()=>{if(last){S.mode='levels';ui.mode='levels';saveUI();buildModes()}else{S.lv=i+1;lvSet('learn',S.lv)}setup()})}
+ else{const st=stars(d,G.mist),prev=J.lv[d.id]||0;J.lv[d.id]=Math.max(prev,st);xp(20+st*10);const i=S.lv,last=i===LEVELS.length-1;
+  h=`<p class="ovk">Level ${i+1} cleared</p><h3 id="ovT">${esc(d.t)}</h3><div class="stars" aria-label="${st} of 3 stars">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div><p style="text-align:center">Score <b>${G.score}</b> · ${G.mist?plural(G.mist,'slip'):'no slips'}${st<3?' · 0 slips for ★★★':''}</p>
+  <button type="button" class="dd-btn dd-wide" id="nxBtn">${last?'Try Slice Rush ⚡':'Next level →'}</button><div class="row2"><button type="button" class="dd-btn-quiet" id="agBtn">Play again ↻</button></div>`;
+  endOv(h,()=>{if(last){S.mode='rush';ui.mode='rush';saveUI();buildModes()}else{S.lv=i+1;lvSet('levels',S.lv)}setup()})}
+ if(window.ddParty)try{ddParty.big()}catch(e){}confetti();badgeCheck();buildLv()}
+function loseLevel(){const d=G.def;sfx('drop');endOv(`<p class="ovk">Out of slips</p><h3 id="ovT">So close!</h3><p style="text-align:center">${Math.min(G.right,d.goal)} of ${d.goal} right. Your slice log on the right shows each reason.</p><button type="button" class="dd-btn dd-wide" id="agBtn">Try again ↻</button>`);badgeCheck()}
+function endRush(){const best=G.score>J.rush;J.rush=Math.max(J.rush,G.score);xp(Math.round(G.right));if(best){if(window.ddParty)try{ddParty.big()}catch(e){}confetti()}
+ const k={};$('log').querySelectorAll('li.miss').length;
+ endOv(`<p class="ovk">Slice Rush</p><h3 id="ovT">${best?'🏆 New best!':'Run over'}</h3><div class="big">${G.score}</div><p style="text-align:center">${G.right} right slices · best ${J.rush}</p>${J.mist.length?'<p style="text-align:center">🔁 Your mistakes are waiting in the <b>Skill Check</b>.</p>':''}<button type="button" class="dd-btn dd-wide" id="agBtn">New run ↻</button>`);badgeCheck()}
+function endOv(h,next){G.run=false;ovShow(h);const ag=$('agBtn'),nx=$('nxBtn');if(ag)ag.onclick=setup;if(nx)nx.onclick=next;setTimeout(()=>(nx||ag)&&(nx||ag).focus({preventScroll:true}),60);saveJ()}
+/* ---------- controls ---------- */
+function pause(on){if(!G.run||G.frozen)return;G.paused=on==null?!G.paused:on;$('pauseBtn').textContent=G.paused?'▶ Resume':'⏸ Pause';
+ if(G.paused)ovShow(`<p class="ovk">Paused</p><h3 id="ovT">Take a breath</h3><p style="text-align:center">${G.w?strip(targetText()[0]):''}</p><button type="button" class="dd-btn dd-wide" id="resBtn">Resume ▶</button>`),$('resBtn').onclick=()=>pause(false);else{ovHide();G.last=0}}
+$('pauseBtn').onclick=()=>pause();
+$('hintBtn').onclick=()=>{if(!G.run||!G.w||G.frozen)return;G.hint=true;$('th').innerHTML=hintText();sr(hintText())};
+$('sndBtn').setAttribute('aria-pressed',SND);$('sndBtn').onclick=()=>{SND=!SND;ui.snd=SND;saveUI();$('sndBtn').setAttribute('aria-pressed',SND);$('sndBtn').textContent=SND?'🔊 Sound':'🔇 Sound'};
+$('slowBtn').setAttribute('aria-pressed',!!ui.slow);$('slowBtn').onclick=()=>{ui.slow=!ui.slow;saveUI();$('slowBtn').setAttribute('aria-pressed',ui.slow);toast(ui.slow?'🐢 Slow: numbers float slower (from the next wave)':'Normal speed')};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.run&&!G.frozen&&!G.paused)pause(true)});
+document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const t=e.target.tagName;if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT')return;
+ if(S.mode==='check'){const bs=[...$('ovBox').querySelectorAll('.copt')];if(/^[1-4]$/.test(e.key)&&bs[e.key-1]&&!bs[e.key-1].disabled){e.preventDefault();bs[e.key-1].click()}return}
+ if(e.key===' '&&G.run&&!/^(BUTTON|SUMMARY|A)$/.test(t)){e.preventDefault();pause();return}
+ if(/^[1-9]$/.test(e.key)&&G.run&&!G.frozen&&!G.paused){const o=G.objs.find(o=>o.alive&&!o.sliced&&!o.fade&&o.label===+e.key);if(o){e.preventDefault();slice(o,.3)}}});
+addEventListener('resize',()=>{clearTimeout(sizeStage.t);sizeStage.t=setTimeout(()=>sizeStage(false),120)});
+
+/* ============================== SKILL CHECK (10 questions, no stage) ============================== */
+const Q={list:[],i:0,score:0,fix:false,res:[]};
+function quizIntro(){const due=J.mist.length;
+ ovShow(`${ART('scene-check','scene')}<p class="ovk">Test yourself</p><h3 id="ovT">📝 Skill Check</h3><p>10 questions like the test: counting sig figs, exact numbers, the estimated digit, rounding, × ÷ and + − answers, reading a scale and metric prefixes. Each wrong choice tells you why.</p>
+ ${due?`<p>🔁 <b>${plural(due,'old mistake')}</b> will come back in this check.</p>`:''}<button type="button" class="dd-btn dd-wide" id="goBtn">Start skill check ▶</button>${due?`<div class="row2"><button type="button" class="dd-btn-quiet" id="fixBtn">🔁 Just fix my mistakes (${due})</button></div>`:''}`);
+ $('goBtn').onclick=()=>quizStart(false);if($('fixBtn'))$('fixBtn').onclick=()=>quizStart(true)}
+function quizStart(fix){Q.fix=fix;Q.i=0;Q.score=0;Q.res=[];S.t0=Date.now();
+ Q.list=fix?J.mist.slice(0,6).map(m=>Object.assign(skillQ(m.kind,S.course,m.slip)||skillQ('count',S.course),{again:true,mk:m})).filter(Boolean):skillSet(S.course,J.mist.slice(0,4));quizShow()}
+function quizShow(){const q=Q.list[Q.i];q.miss=false;video(KIND[q.kind].v);
+ ovShow(`<p class="ovk">${Q.fix?'🔁 Fix-it round':'📝 Skill Check'} · ${Q.i+1} of ${Q.list.length}${q.again?' · 🔁 comes back':''}</p><p class="qstem" id="ovT">${q.stem}</p>${q.kind==='read'?'<canvas class="qpic" id="qpic"></canvas>':''}
+ <div class="copts">${q.choices.map((c,i)=>`<button type="button" class="copt" data-i="${i}">${c.kind==='count'||q.kind==='count'?nHTML(c.n):nHTML(c.n)}</button>`).join('')}</div><div id="qfb"></div>`);
+ if(q.kind==='read'){const c=$('qpic'),I=INST[q.inst],w=Math.min(420,$('ovBox').clientWidth-36),h=I.orient==='h'?120:230;c.width=w*DPR;c.height=h*DPR;c.style.width=w+'px';c.style.height=h+'px';const cc=c.getContext('2d');cc.setTransform(DPR,0,0,DPR,0,0);drawInst(cc,q,I.orient==='v'?w*.25:0,0,I.orient==='v'?w*.5:w,h)}
+ $('ovBox').querySelectorAll('.copt').forEach(b=>b.onclick=()=>quizPick(+b.dataset.i,b));goTop()}
+function quizPick(i,b){const q=Q.list[Q.i],c=q.choices[i];if(b.disabled)return;
+ if(!c.ok){b.classList.add('wrong');b.disabled=true;if(!q.miss){q.miss=true;addMist(q.kind,c.slip);track({topic:KIND[q.kind].t,correct:false,slip:c.slip||'other'})}
+  const why=q.T?STREAM[q.kind].wrongMsg(c,q.T):c.why;$('qfb').innerHTML=`<div class="why bad">🔎 ${why} Try again.</div>${card(KIND[q.kind].m)}`;sr('Not quite. '+strip(why));if(window.ddView)ddView.reveal($('qfb'),{keep:$('ovT')});return}
+ b.classList.add('right');$('ovBox').querySelectorAll('.copt').forEach(x=>x.disabled=true);
+ if(!q.miss){Q.score++;xp(5);track({topic:KIND[q.kind].t,correct:true});if(q.again){const k=q.mk||J.mist.find(m=>m.kind===q.kind);if(k){J.mist=J.mist.filter(m=>m!==k);J.fixed++}}}
+ Q.res.push({q,ok:!q.miss});saveJ();const last=Q.i===Q.list.length-1;
+ $('qfb').innerHTML=`<div class="why good">✅ ${q.miss?'':'<b>+1</b> '}${c.why}</div><button type="button" class="dd-btn dd-wide" id="qNext">${last?'See your score →':'Next question →'}</button>`;
+ $('qNext').onclick=()=>{if(last)quizEnd();else{Q.i++;quizShow()}};if(window.ddView)ddView.reveal($('qNext'),{keep:$('ovT')});setTimeout(()=>$('qNext').focus({preventScroll:true}),60)}
+const STUDY={count:['Zero Zone','zeromix'],exact:['Count or Measure?','exact'],place:['Guess the Last Digit','place'],round:['Round House','round'],muldiv:['Times Trouble','muldiv'],addsub:['Line Up the Points','addsub'],read:['Meniscus Mesa','glass'],prefix:['Prefix Pass','prefix']};
+function quizEnd(){const N=Q.list.length,sc=Q.score;if(!Q.fix)J.check=Math.max(J.check,sc);saveJ();badgeCheck();if(sc>=N-1){if(window.ddParty)try{ddParty.big()}catch(e){}confetti()}
+ const missK=[...new Set(Q.res.filter(r=>!r.ok).map(r=>r.q.kind))];
+ ovShow(`<p class="ovk">${Q.fix?'🔁 Fix-it round':'📝 Skill Check'}</p><h3 id="ovT">${sc} of ${N} right first try</h3>
+ <ul class="qres">${Q.res.map(r=>`<li class="${r.ok?'':'miss'}">${r.ok?'✅':'🔁'} ${strip(r.q.stem)}<span class="qt">${KIND[r.q.kind].t}: ${nTxt(r.q.choices.find(c=>c.ok).n)}</span></li>`).join('')}</ul>
+ ${missK.length?`<div class="more"><b>📚 Study plan</b><ul>${missK.map(k=>`<li>${KIND[k].t}: play <button type="button" class="linkbtn" data-go="${STUDY[k][1]}">${STUDY[k][0]}</button>${VIDEO_FOR[KIND[k].v]?` or <button type="button" class="linkbtn" data-v="${KIND[k].v}">🎥 watch Dr. Dan</button>`:''}</li>`).join('')}</ul></div>`:'<p style="text-align:center">Nothing to fix. 🎉</p>'}
+ <button type="button" class="dd-btn dd-wide" id="agBtn">${Q.fix?'Take a skill check 📝':'New skill check ↻'}</button>${J.mist.length?`<div class="row2"><button type="button" class="dd-btn-quiet" id="fixBtn">🔁 Fix my mistakes (${J.mist.length})</button></div>`:''}`);
+ $('agBtn').onclick=()=>quizStart(false);if($('fixBtn'))$('fixBtn').onclick=()=>quizStart(true);
+ $('ovBox').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{S.mode='levels';ui.mode='levels';S.lv=LEVELS.findIndex(l=>l.id===b.dataset.go);lvSet('levels',S.lv);saveUI();buildModes();setup();goTop()});
+ $('ovBox').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{video(b.dataset.v);openVideo()});goTop()}
+
+/* ============================== REFERENCE, VIDEO ============================== */
+function buildRef(){const P=PREFIXES.filter(p=>S.course==='1A'||p.core||true);
+ $('refBody').innerHTML=`<div class="refcard"><b>Which digits count?</b><div>1. Nonzero digits and <b>sandwiched</b> zeros always count: ${hlNum(N('1009'))} → 4</div><div>2. <b>Leading</b> zeros never count: ${hlNum(N('0.00450'))} → 3</div><div>3. <b>End</b> zeros count only with a decimal point: ${hlNum(N('12.50'))} → 4, ${hlNum(N('1200.'))} → 4, ${hlNum(N('1200'))} → 2 (in this class)</div><div>Scientific notation: count the front number only: ${hlNum(N('4.50',3))} → 3</div></div>
+ <div class="refcard"><b>Exact numbers</b><div>Counted (12 eggs) or defined (1 ft = 12 in): infinite sig figs.</div></div>
+ <div class="refcard"><b>The estimated digit</b><div>Read one digit past the smallest marks. The last digit written is the estimated one (12.5<u>0</u> mL: hundredths).</div></div>
+ <div class="refcard"><b>Rounding</b><div>Next digit 5–9 → round up; 0–4 → keep. Keep placeholder zeros: 8,823 → 8,800 (2 sig figs).</div></div>
+ <div class="refcard"><b>× and ÷</b><div>Answer keeps the <b>fewest sig figs</b>.</div><b>+ and −</b><div>Answer keeps the <b>fewest decimal places</b>.</div></div>
+ <div class="refcard"><b>Metric prefixes</b>${S.course==='3A'?'<div>Must-knows in bold (CHEM 3A).</div>':''}<div class="ptab">${P.map(p=>`<span class="${p.core?'core':''}">${p.name}</span><span class="${p.core?'core':''}">${p.symbol}</span><span>10<sup>${String(p.exponent).replace('-','−')}</sup></span>`).join('')}</div></div>
+ ${window.ddMethod?['meas.sfCount','meas.exact','meas.reading','meas.round','meas.mulDiv','meas.addSub','meas.prefix'].map(card).join(''):''}`}
+const mmss=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+function video(key){const v=VIDEO_FOR[key];const src=v?`https://www.youtube.com/embed/${v[0]}?start=${v[1]}&rel=0`:`https://www.youtube.com/embed/videoseries?list=${PLAYLIST}&rel=0`;
+ $('vidCard').innerHTML=v?`<small>🎯 Matched to this wave</small><b>${esc(v[2])}</b><div class="tip">Starts at ${mmss(v[1])}</div>`:'<small>📺 Course playlist</small>';
+ $('player').dataset.want=src;if($('videoPanel').open&&$('player').src!==src&&!G.run)$('player').src=src}
+function openVideo(){$('videoPanel').open=true;$('player').src=$('player').dataset.want;if(window.ddView)ddView.reveal($('videoPanel'),{block:'start'})}
+$('videoPanel').addEventListener('toggle',()=>{if($('videoPanel').open&&!$('player').src)$('player').src=$('player').dataset.want});
+{let armed=0;$('resetBtn').onclick=()=>{if(!armed){$('resetBtn').textContent='Tap again to confirm';armed=setTimeout(()=>{armed=0;$('resetBtn').textContent='Reset progress'},4000);return}clearTimeout(armed);armed=0;J=jBlank();saveJ();$('resetBtn').textContent='Reset progress';renderJ();buildLv();buildModes()}}
+if(!matchMedia('(max-width:1000px)').matches){$('journey').open=true;$('refPanel').open=true}
+
+/* ============================== START ============================== */
+/* deep links: ?course=3A|1A&mode=learn|levels|rush|check&level=N */
+{const c=(params.get('course')||'').toUpperCase();if(COURSES.includes(c)){S.course=c;ui.course=c}
+ const m=params.get('mode');if(MODES.some(x=>x.id===m)){S.mode=m;ui.mode=m}
+ const L=+params.get('level');if(L>=1&&(S.mode==='learn'||S.mode==='levels')){const list=S.mode==='learn'?LEARN:LEVELS;if(list[L-1])ui.lv[S.mode]=list[L-1].id}saveUI()}
+buildModes();buildCourses();renderJ();buildRef();clearLog();sizeStage(true);setup();
+addEventListener('DOMContentLoaded',()=>{buildRef();if(S.mode!=='check'&&!G.run&&G.def&&$('ovBox').querySelector('#goBtn')&&!$('ovBox').querySelector('details')){const k=kindsOf(G.def);if(k.length===1){const b=$('goBtn');b.insertAdjacentHTML('beforebegin',card(KIND[k[0]].m))}}});
+/* First-time tour (tour.v2.js): runs once for a new student, never in a small frame; 🧭 Tour replays it. */
+if(window.ddTour)ddTour.init({id:'sigfigslice',button:'#tourSlot',steps:TOUR_STEPS,isNew:()=>!J.xp});
+/* 📺 Present to class (present.js, hidden teacher switch): ?present or Shift+P sends Skill Check questions to the Final Boss Class Game.
+   Class Game form: c[0] is the right answer, x[i] says why c[i] is wrong. */
+function cgpMake(n){const out=[],kinds=SKILL_PLAN.filter(k=>k!=='read');for(let k=0;k<n*4&&out.length<n;k++){const q=skillQ(kinds[k%kinds.length],S.course);if(!q)continue;
+ const right=q.choices.find(c=>c.ok),wrong=q.choices.filter(c=>!c.ok).slice(0,3);if(wrong.length<3)continue;
+ out.push({t:KIND[q.kind].t,q:q.stem,c:[nHTML(right.n),...wrong.map(c=>nHTML(c.n))],x:['',...wrong.map(c=>strip(q.T?STREAM[q.kind].wrongMsg(c,q.T):c.why))],h:'',w:strip(right.why)})}return out}
+addEventListener('DOMContentLoaded',()=>{if(window.CGPresent)CGPresent.init({src:GAME_NAME,icon:GAME_ICON,get course(){return S.course},make:cgpMake,hostIn:'#ovBox'})});
+</script>
+</body></html>

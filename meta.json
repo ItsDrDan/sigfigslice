@@ -1,0 +1,44 @@
+{
+  "title": "Sig Fig Slice!: Measurement & Sig Figs — ItsDrDan",
+  "author": "Dr. Dan (ItsDrDan)",
+  "course": "CHEM 3A and CHEM 1A",
+  "chapters": {
+    "CHEM 3A": "Chapter 1: Basics of Measurement (1.1 Scientific Notation, 1.2 Significant Figures, 1.3 Conversions)",
+    "CHEM 1A": "Chapters 1.4 Measurements and 1.5 Measurement Uncertainty, Accuracy, and Precision (OpenStax)"
+  },
+  "description": "Arcade slicing game for measurement and significant figures. Measurement crystals fly up the stage; swipe (or tap) the ones that match the target. A wrong slice, or a right one allowed to fall, freezes the game with the reason: the number with its sig figs in green and placeholder zeros struck in gray, the slip behind it, and Dr. Dan's class method card. Stream waves: slice every number with N sig figs (traps for leading zeros, trailing zeros with and without a decimal point, sandwiched zeros, scientific notation, last-digit mistakes), exact or measured, or the estimated digit's place. Answer waves: round to N sig figs, × and ÷ (fewest sig figs), + and − (fewest decimal places), read a zoomed ruler, a 10 or 100 mL graduated cylinder (meniscus) or a thermometer to one estimated digit, and metric prefix conversions (CHEM 3A core prefixes; CHEM 1A adds tera/femto). Every wrong answer is a real slip with its reason. Dr. Dan's trailing-zero rule: with no decimal point, trailing zeros are placeholders (100 has 1, 1200. has 4). Regular numbers unless sig figs need scientific notation or the value is ≥10⁵ or <10⁻³. Modes: Slice School (8 lessons), Slice Levels (19 levels with 3 stars, Nonzero Nursery to The Measurement Gauntlet), Slice Rush (everything mixed, 3 lives, speeds up) and 📝 Skill Check (10 test-style questions with 4 choices, instruments drawn). 🔁 Mistakes from any mode come back in the next Skill Check and a Fix-it round. Hints, slow mode, calculator, slice log, XP and 15 badges, matched ItsDrDan videos, Present to class, 🧭 tour. Deep links: ?course=3A|1A, ?mode=learn|levels|rush|check, &level=N.",
+  "tags": [
+    "arcade",
+    "CHEM 1A",
+    "CHEM 3A",
+    "chemistry",
+    "significant figures",
+    "sig figs",
+    "measurement",
+    "rounding",
+    "exact numbers",
+    "estimated digit",
+    "reading instruments",
+    "graduated cylinder",
+    "meniscus",
+    "metric prefixes",
+    "unit conversion",
+    "scientific notation",
+    "skill check",
+    "spaced review"
+  ],
+  "version": "1.0",
+  "status": "working",
+  "provides": [
+    {
+      "what": "Sig-fig question generators with real-slip traps: STREAM.count/exact/place (numbers with N sig figs, exact vs measured, estimated-digit place, each trap tagged with the wrong belief behind it) and BURST.round/muldiv/addsub/read/prefix (one right answer + 2–3 real slips with reasons); exact BigInt decimals (dec, roundSF, sfOfDigits, fmtR display rule), hlNum (green sig digits, gray struck placeholders), INST instrument readings, PREFIXES, skillSet (10-question Skill Check with mistakes coming back)",
+      "where": "index.html (between CORE-START and CORE-END)",
+      "use": "Copy the CORE block for any sig-fig, rounding, math-rule, instrument-reading or prefix question; tools/check.js shows how to load it in Node and recomputes every answer with its own arithmetic (and enforces the trailing-zero rule)"
+    },
+    {
+      "what": "Canvas slicing engine: objects launched in arcs (streams) or hovering in rows (answer bursts), swipe hit test against rotated boxes with tap fallback, freeze card with reason + method card, trail/split/particles, DPR scaling, auto-pause when hidden",
+      "where": "index.html (sizeStage, makeObj, launch, update, draw, segHit, slice, freeze)",
+      "use": "Swap the wave generator for another topic (formulas, units, ions) to make a different slice game"
+    }
+  ]
+}
