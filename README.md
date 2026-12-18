@@ -15,5 +15,6 @@ Topics: counting sig figs (Dr. Dan's trailing-zero rule: no decimal point → tr
 - Art: see `ART-BRIEF.md`. The game runs without pictures (drawn logo, emoji badges).
 
 ## Versions
+- v1.0.2 (2026-12-18): phone landscape: target + stage fill the short screen with Pause/Hint/Calculator in a column beside it, smaller HUD and cards, notch-safe side padding (viewport-fit=cover + env(safe-area-inset-*)), dvh; the stage re-measures on resize/rotation (visualViewport too) and the round keeps going, scrolled back to the target; Start keeps the target and the buttons on screen (iPad landscape).
 - v1.0.1 (2026-12-18): vet.html checklist, `?try=` card-type links, deep links scroll to the game.
 - v1.0 (2026-12-16): first release.

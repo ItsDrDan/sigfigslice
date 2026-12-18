@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- ============================================================================
  SIG FIG SLICE!  ·  ItsDrDan  ·  CHEM 3A • 1A  ·  measurement arcade game (original design)
  Measured numbers fly up in arcs. A target sits on top ("Slice 3 sig figs", "estimated digit in the hundredths
@@ -32,12 +32,12 @@
 <style>
 :root{--ink:#22313b;--muted:#5c6a75;--line:#e4dfd3;--card:#fffefa;--blue:#4a9fd6}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.45;min-height:100vh;
+body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.45;min-height:100vh;min-height:100dvh;
  background:radial-gradient(circle at 8% -5%,#dff0ff 0,transparent 38%),radial-gradient(circle at 95% 5%,#ffe6df 0,transparent 34%),linear-gradient(120deg,#f3faff,#fffaf2 50%,#fff3f1);background-attachment:fixed}
 button,input,select{font:inherit;color:inherit}.hidden{display:none!important}
 html{touch-action:manipulation}
 button{-webkit-user-select:none;user-select:none;touch-action:manipulation}
-.app{max-width:1280px;margin:0 auto;padding:14px 14px 40px}
+.app{max-width:1280px;margin:0 auto;padding:14px max(14px,env(safe-area-inset-right)) max(40px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
 .card{background:var(--card);border:1px solid #dfe8ef;border-radius:22px;box-shadow:0 8px 22px #2a5a7a10;padding:18px}
 .hero{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 26px;border-radius:24px;border:1px solid #d9e6f1;background:linear-gradient(115deg,#fff,#f0f8ff 55%,#fff1ee);box-shadow:0 12px 30px #2a5a7a14}
 .badge{display:inline-block;background:#fff;border:1px solid #e3dccd;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:800}
@@ -148,6 +148,20 @@ button{-webkit-user-select:none;user-select:none;touch-action:manipulation}
  .goal{font-size:14px;flex-basis:100%;min-height:42px}.target{height:78px;padding:6px 10px}.target .tq{font-size:17px;white-space:normal;max-height:42px}.target .th{font-size:12.5px;max-height:32px}
  .ov{bottom:auto;min-height:100%}.ov .box{max-height:none}.ov .scene{max-height:90px}.ov .por{width:60px;height:60px}.qstem{font-size:18px}.copt{font-size:16px}}
 @media(max-width:380px){.copts{grid-template-columns:1fr}}
+/* phone turned sideways: target + stage fill the short screen, buttons in a column beside the stage */
+@media (orientation:landscape) and (max-height:500px){
+ .app{padding-top:8px;padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+ .hero{padding:8px 14px}.subtitle{display:none}.logo{width:56px;flex-basis:56px}
+ #practice{padding:10px}.toprow h2{font-size:20px}.hud{gap:6px;margin:6px 0 4px}.stat{min-width:54px;padding:3px 6px}.stat b{font-size:17px}.stat small{font-size:10.5px}
+ .goal{min-height:38px;font-size:14px;padding:4px 10px}
+ .stagecol{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) 118px;grid-template-areas:"tg act" "st act";column-gap:10px}
+ .stagecol .target{grid-area:tg;height:58px;padding:4px 12px}.target .tq{font-size:16px}.target .th{font-size:12px;max-height:30px}
+ .stagecol .stagewrap{grid-area:st}
+ .actrow{grid-area:act;display:flex;flex-direction:column;margin-top:0;align-self:start}
+ .actrow .dd-btn,.actrow .dd-btn-soft,.actrow .dd-btn-quiet{min-height:48px;padding:6px 8px;font-size:15px}
+ .ov{padding:6px}.ov .box{padding:10px 12px}.ov h3{font-size:19px}.ov p{font-size:14px;margin:4px 0}.ov .scene{max-height:70px}.ov .por{width:52px;height:52px}
+ .ov .dd-btn{margin-top:6px;min-height:44px}
+}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <link rel="stylesheet" href="https://itsdrdan.github.io/games/brand/itsdrdan.css">
@@ -644,8 +658,13 @@ function track(o){try{if(window.ddTrack)ddTrack(Object.assign({game:GAME_ID,cour
 /* ============================== THE STAGE (canvas) ============================== */
 const cv=$('stage'),ctx=cv.getContext('2d');let CW=0,CH=0,DPR=1;
 const COLS=[['#8fd8c8','#2f8a7a'],['#ffd38f','#c08a2a'],['#b9c8ff','#4a62c4'],['#ffb3c1','#c4506a'],['#c6f0a0','#5f9a2e'],['#e3c4ff','#8a52c4']];
-function sizeStage(force){const w=Math.round($('stagewrap').clientWidth||340);if(!force&&w===CW&&G.run)return;
- const phone=innerWidth<700;let h=phone?Math.min(w*1.28,innerHeight*0.62):Math.min(w*0.86,560);h=Math.max(330,Math.round(h));
+const SHORT=matchMedia('(orientation:landscape) and (max-height:500px)');
+function sizeStage(force){const w=Math.round($('stagewrap').clientWidth||340),vh=(window.visualViewport&&visualViewport.height)||innerHeight;
+ const phone=innerWidth<700;let h;
+ if(SHORT.matches){const tg=$('target').offsetHeight||58;h=Math.max(200,Math.round(vh-tg-16))} /* sideways phone: target + stage = one screen */
+ else{h=phone?Math.min(w*1.28,vh*0.62):Math.min(w*0.86,560);h=Math.max(330,Math.round(h))}
+ /* while playing in portrait, ignore small height jitter from Safari's toolbar; width or orientation changes always re-measure */
+ if(!force&&G.run&&w===CW&&Math.abs(h-CH)<60)return;
  DPR=Math.min(2,window.devicePixelRatio||1);if(w===CW&&h===CH)return;
  /* keep flying numbers where they were, in proportion */
  if(CW&&CH)for(const o of G.objs){o.x*=w/CW;o.y*=h/CH;o.vx*=w/CW;o.vy*=h/CH;o.g*=h/CH}
@@ -800,7 +819,7 @@ function setup(){ovHide();$('practice').classList.toggle('quiz',S.mode==='check'
  if(S.mode==='rush')h+=`<p>Every kind of wave, faster and faster. 3 lives: a wrong slice or a right one you let fall costs one.${J.mist.length?' 🔁 Your old mistakes come back more often.':''}</p>`;
  h+=`<p class="ovgoal">🎯 ${def.rush?'Survive! Best: '+J.rush:`Slice ${def.goal} right ones`}${def.learn||def.rush?'':` · ${def.lim} slips allowed`}</p>${kinds.length===1?card(mid):''}<button type="button" class="dd-btn dd-wide" id="goBtn">Start ▶</button>`;
  ovShow(h);$('goBtn').onclick=start}
-function start(){ovHide();ac();if(window.ddView)ddView.reveal($('target'),{block:'start'});G.run=true;G.last=0;S.t0=Date.now();nextWave();hud();requestAnimationFrame(loop)}
+function start(){ovHide();ac();if(window.ddView){if(SHORT.matches)ddView.reveal($('target'),{block:'start'});else ddView.reveal($('actRow'),{block:'nearest',keep:$('target')})}G.run=true;G.last=0;S.t0=Date.now();nextWave();hud();requestAnimationFrame(loop)}
 function winLevel(){const d=G.def;sfx('win');let h;
  if(d.try){endOv(`<p class="ovk">Card type done</p><h3 id="ovT">✅ ${esc(d.t)}</h3><p style="text-align:center">${G.right} right · ${G.mist?plural(G.mist,'slip'):'no slips'}</p><button type="button" class="dd-btn dd-wide" id="agBtn">Another round ↻</button>`);return}
  if(d.learn){J.learn[d.id]=1;xp(20);const i=S.lv,last=i===LEARN.length-1;
@@ -828,7 +847,8 @@ document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return
  if(S.mode==='check'){const bs=[...$('ovBox').querySelectorAll('.copt')];if(/^[1-4]$/.test(e.key)&&bs[e.key-1]&&!bs[e.key-1].disabled){e.preventDefault();bs[e.key-1].click()}return}
  if(e.key===' '&&G.run&&!/^(BUTTON|SUMMARY|A)$/.test(t)){e.preventDefault();pause();return}
  if(/^[1-9]$/.test(e.key)&&G.run&&!G.frozen&&!G.paused){const o=G.objs.find(o=>o.alive&&!o.sliced&&!o.fade&&o.label===+e.key);if(o){e.preventDefault();slice(o,.3)}}});
-addEventListener('resize',()=>{clearTimeout(sizeStage.t);sizeStage.t=setTimeout(()=>sizeStage(false),120)});
+{let land=innerWidth>innerHeight;const re=()=>{clearTimeout(sizeStage.t);sizeStage.t=setTimeout(()=>{sizeStage(false);const l=innerWidth>innerHeight;if(l!==land&&G.run&&window.ddView)ddView.reveal($('target'),{block:'start',behavior:'auto'});land=l},160)};
+ addEventListener('resize',re);addEventListener('orientationchange',re);if(window.visualViewport)visualViewport.addEventListener('resize',re)}
 
 /* ============================== SKILL CHECK (10 questions, no stage) ============================== */
 const Q={list:[],i:0,score:0,fix:false,res:[]};
