@@ -603,7 +603,7 @@ const TOUR_STEPS=[['#coursePick','Pick your class first.'],
 /* ================================ ENGINE ================================ */
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches,FINE=matchMedia('(pointer:fine)').matches;
-const params=new URLSearchParams(location.search);
+const params=new URLSearchParams(location.search);let TRY=null;
 let ui={};try{ui=JSON.parse(localStorage.getItem(GAME_KEY+'-ui')||'{}')}catch(e){}
 const saveUI=()=>{try{localStorage.setItem(GAME_KEY+'-ui',JSON.stringify(ui))}catch(e){}};
 ui.lv=ui.lv||{};
@@ -779,29 +779,30 @@ const lvList=()=>S.mode==='learn'?LEARN:S.mode==='levels'?LEVELS:null;
 function lvGet(m){const v=ui.lv[m],L=m==='learn'?LEARN:LEVELS;const i=L.findIndex(l=>l.id===v);return i<0?0:i}
 function lvSet(m,i){const L=m==='learn'?LEARN:LEVELS;if(L[i]){ui.lv[m]=L[i].id;saveUI()}}
 function buildModes(){const fresh=!J.xp;$('modes').innerHTML=GROUPS.map(g=>[g,MODES.filter(m=>m.group===g)]).filter(([,ms])=>ms.length).map(([g,ms],gi)=>`<div class="dd-mgroup" style="--n:${ms.length}"><h3 class="dd-group"><i>${gi+1}</i>${g}</h3>`+ms.map(m=>`<button type="button" class="mode ${m.id===S.mode?'on':''}" aria-pressed="${m.id===S.mode}" data-m="${m.id}" style="--mb:${m.mb};--ma:${m.ma}"><span class="ic">${m.icon}</span><b>${m.title}${fresh&&m===MODES[0]?'<span class="dd-start">Start here</span>':''}</b><small>${m.short}</small></button>`).join('')+'</div>').join('');
- $('modes').querySelectorAll('.mode').forEach(b=>b.onclick=()=>{S.mode=b.dataset.m;ui.mode=S.mode;saveUI();buildModes();setup();goTop()})}
+ $('modes').querySelectorAll('.mode').forEach(b=>b.onclick=()=>{TRY=null;S.mode=b.dataset.m;ui.mode=S.mode;saveUI();buildModes();setup();goTop()})}
 function buildCourses(){$('coursePick').innerHTML=COURSES.map(c=>`<button type="button" class="${c===S.course?'on':''}" aria-pressed="${c===S.course}" data-c="${c}">CHEM ${c}</button>`).join('');
  $('coursePick').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.course=b.dataset.c;ui.course=S.course;saveUI();buildCourses();buildRef();setup()})}
-function buildLv(){const L=lvList();if(!L){$('lvRow').innerHTML='';return}const st=S.mode==='learn'?J.learn:J.lv;
+function buildLv(){const L=TRY&&S.mode==='levels'?null:lvList();if(!L){$('lvRow').innerHTML='';return}const st=S.mode==='learn'?J.learn:J.lv;
  $('lvRow').innerHTML=L.map((l,i)=>`<button type="button" class="lv ${i===S.lv?'on':''}" aria-pressed="${i===S.lv}" data-i="${i}" title="${esc(l.t)}" aria-label="${S.mode==='learn'?'Lesson':'Level'} ${i+1}: ${esc(l.t)}${st[l.id]?', done':''}">${i+1}<small>${S.mode==='learn'?(st[l.id]?'✓':''):('★'.repeat(st[l.id]||0)||'·')}</small></button>`).join('');
- $('lvRow').querySelectorAll('.lv').forEach(b=>b.onclick=()=>{S.lv=+b.dataset.i;lvSet(S.mode,S.lv);setup()});
+ $('lvRow').querySelectorAll('.lv').forEach(b=>b.onclick=()=>{TRY=null;S.lv=+b.dataset.i;lvSet(S.mode,S.lv);setup()});
  const on=$('lvRow').querySelector('.lv.on');if(on){const r=$('lvRow');r.scrollLeft=Math.max(0,on.offsetLeft-r.clientWidth/2)}}
 function goTop(){if(window.ddView){ddView.toQuestion($('practice'),{behavior:'auto'});if(!ddView.inCanvas())setTimeout(()=>ddView.toQuestion($('practice'),{behavior:'auto'}),250)}}
 function reset(def){Object.assign(G,{run:false,frozen:false,paused:false,def,objs:[],parts:[],trail:[],queue:[],w:null,wn:0,score:0,combo:0,right:0,mist:0,lives:3,hint:false,ended:false,floats:[],next:0,resolved:false});ptr=null;$('pauseBtn').textContent='⏸ Pause'}
 function setup(){ovHide();$('practice').classList.toggle('quiz',S.mode==='check');const m=MODES.find(x=>x.id===S.mode);$('modeTitle').textContent=m.title;
  if(S.mode==='check'){reset(null);G.def=null;buildLv();return quizIntro()}
  if(S.mode==='learn'||S.mode==='levels')S.lv=lvGet(S.mode);
- const def=S.mode==='rush'?RUSH:Object.assign({learn:S.mode==='learn'},lvList()[S.lv]);reset(def);buildLv();hud();clearLog();sizeStage(true);
+ const def=S.mode==='rush'?RUSH:TRY&&S.mode==='levels'?Object.assign({},TRY):Object.assign({learn:S.mode==='learn'},lvList()[S.lv]);reset(def);buildLv();hud();clearLog();sizeStage(true);
  $('tq').innerHTML=S.mode==='rush'?'⚡ Everything mixed':esc(def.t);$('th').textContent=S.mode==='learn'?strip(def.coach):'';draw();video(KIND[kindsOf(def)[0]].v);
  const kinds=kindsOf(def),mid=KIND[kinds[0]].m;
- let h=`<p class="ovk">${S.mode==='learn'?'Slice School · Lesson '+(S.lv+1):S.mode==='levels'?'Slice Levels · Level '+(S.lv+1):'Test yourself'}</p><h3 id="ovT">${esc(def.t)}</h3>`;
+ let h=`<p class="ovk">${def.try?'Try one card type':S.mode==='learn'?'Slice School · Lesson '+(S.lv+1):S.mode==='levels'?'Slice Levels · Level '+(S.lv+1):'Test yourself'}</p><h3 id="ovT">${esc(def.t)}</h3>`;
  if(def.coach)h+=`<p>${def.coach}</p>`;
- if(S.mode==='levels')h+=`<p>${kinds.map(k=>KIND[k].t).join(' · ')}</p>`;
+ if(S.mode==='levels'&&!def.try)h+=`<p>${kinds.map(k=>KIND[k].t).join(' · ')}</p>`;
  if(S.mode==='rush')h+=`<p>Every kind of wave, faster and faster. 3 lives: a wrong slice or a right one you let fall costs one.${J.mist.length?' 🔁 Your old mistakes come back more often.':''}</p>`;
  h+=`<p class="ovgoal">🎯 ${def.rush?'Survive! Best: '+J.rush:`Slice ${def.goal} right ones`}${def.learn||def.rush?'':` · ${def.lim} slips allowed`}</p>${kinds.length===1?card(mid):''}<button type="button" class="dd-btn dd-wide" id="goBtn">Start ▶</button>`;
  ovShow(h);$('goBtn').onclick=start}
 function start(){ovHide();ac();if(window.ddView)ddView.reveal($('target'),{block:'start'});G.run=true;G.last=0;S.t0=Date.now();nextWave();hud();requestAnimationFrame(loop)}
 function winLevel(){const d=G.def;sfx('win');let h;
+ if(d.try){endOv(`<p class="ovk">Card type done</p><h3 id="ovT">✅ ${esc(d.t)}</h3><p style="text-align:center">${G.right} right · ${G.mist?plural(G.mist,'slip'):'no slips'}</p><button type="button" class="dd-btn dd-wide" id="agBtn">Another round ↻</button>`);return}
  if(d.learn){J.learn[d.id]=1;xp(20);const i=S.lv,last=i===LEARN.length-1;
   h=`<p class="ovk">Lesson ${i+1} done</p><h3 id="ovT">✅ ${esc(d.t)}</h3><p style="text-align:center">${G.right} right slices${G.mist?'':''}.</p><button type="button" class="dd-btn dd-wide" id="nxBtn">${last?'Go to Slice Levels ✂️':'Next lesson →'}</button><div class="row2"><button type="button" class="dd-btn-quiet" id="agBtn">Play again ↻</button></div>`;
   endOv(h,()=>{if(last){S.mode='levels';ui.mode='levels';saveUI();buildModes()}else{S.lv=i+1;lvSet('learn',S.lv)}setup()})}
@@ -884,7 +885,13 @@ if(!matchMedia('(max-width:1000px)').matches){$('journey').open=true;$('refPanel
 {const c=(params.get('course')||'').toUpperCase();if(COURSES.includes(c)){S.course=c;ui.course=c}
  const m=params.get('mode');if(MODES.some(x=>x.id===m)){S.mode=m;ui.mode=m}
  const L=+params.get('level');if(L>=1&&(S.mode==='learn'||S.mode==='levels')){const list=S.mode==='learn'?LEARN:LEVELS;if(list[L-1])ui.lv[S.mode]=list[L-1].id}saveUI()}
+/* ?try=count|exact|place|round|muldiv|addsub|read|prefix (+ &zk= &inst= &range= &two=1 &sci=1): one card type, 5 right to finish, nothing saved (vet.html) */
+{const k=params.get('try');if(KIND[k]){const zk=params.get('zk'),inst=params.get('inst'),rg=params.get('range'),NM={plain:'nonzero digits',interior:'sandwiched zeros',leading:'leading zeros',trailDec:'end zeros with a decimal',trailWhole:'end zeros, no decimal point',wholePoint:'end zeros with a trailing point',small:'small numbers',mid:'everyday numbers',big:'big numbers',ruler:'ruler',cyl10:'10 mL cylinder',cyl100:'100 mL cylinder',thermo:'thermometer'},
+  sub=NM[zk]||NM[inst]||NM[rg]||(params.get('two')?'two prefixes':params.get('sci')?'scientific notation':'');
+ TRY={id:'try',try:true,t:KIND[k].t+(sub?' · '+sub:''),kind:k,goal:5,lim:3,sp:1,ns:[1,2,3,4],zk:ZK_WHOLE.includes(zk)?[zk]:k==='count'?ZK_ALL:undefined,whole:['trailWhole','wholePoint'].includes(zk)||undefined,
+  sci:params.get('sci')?0.7:undefined,inst:INST[inst]?[inst]:undefined,range:['small','mid','big'].includes(rg)?[rg]:undefined,two:params.get('two')?true:undefined,places:k==='place'?[0,1,2,3]:undefined};S.mode='levels'}}
 buildModes();buildCourses();renderJ();buildRef();clearLog();sizeStage(true);setup();
+if(params.get('mode')||params.get('level')||TRY)addEventListener('load',()=>setTimeout(goTop,60));
 addEventListener('DOMContentLoaded',()=>{buildRef();if(S.mode!=='check'&&!G.run&&G.def&&$('ovBox').querySelector('#goBtn')&&!$('ovBox').querySelector('details')){const k=kindsOf(G.def);if(k.length===1){const b=$('goBtn');b.insertAdjacentHTML('beforebegin',card(KIND[k[0]].m))}}});
 /* First-time tour (tour.v2.js): runs once for a new student, never in a small frame; 🧭 Tour replays it. */
 if(window.ddTour)ddTour.init({id:'sigfigslice',button:'#tourSlot',steps:TOUR_STEPS,isNew:()=>!J.xp});
