@@ -18,7 +18,7 @@
 <title>Sig Fig Slice! • ItsDrDan • CHEM 3A • 1A</title>
 <meta property="og:title" content="Sig Fig Slice! Measurement &amp; Significant Figures">
 <meta property="og:description" content="Slice the measurements that match: sig figs, the estimated digit, rounding, math rules, reading glassware and metric prefixes. A CHEM 3A and 1A study game by Dr. Dan.">
-<meta property="og:image" content="https://itsdrdan.github.io/sigfigslice/share.jpg">
+<meta property="og:image" content="https://itsdrdan.github.io/games/assets/logo-512.png">
 <meta name="twitter:card" content="summary_large_image">
 <script src="https://itsdrdan.github.io/games/brand/chemparse.v2.js"></script>
 <script src="https://itsdrdan.github.io/games/brand/tour.v2.js"></script>
@@ -111,7 +111,8 @@ button{-webkit-user-select:none;user-select:none;touch-action:manipulation}
 .sidecol .tip{font-size:13px;color:var(--muted);margin:8px 2px 0}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* Skill Check runs in the panel instead of the stage */
-#practice.quiz #stage,#practice.quiz .actrow,#practice.quiz .lvrow,#practice.quiz .target,#practice.quiz .hud{display:none}
+#practice.quiz #stage,#practice.quiz .sidecol,#practice.quiz .actrow,#practice.quiz .lvrow,#practice.quiz .target,#practice.quiz .hud{display:none}
+#practice.quiz .play{grid-template-columns:minmax(0,1fr)}#practice.quiz .stagecol{max-width:none}
 #practice.quiz .ov{position:relative;inset:auto;background:none;padding:0;border-radius:0}
 #practice.quiz .ov .box{max-width:560px;margin:0 auto;border:2px solid #e6e0d2;box-shadow:0 6px 18px #26344014}
 .qstem{font-size:20px;font-weight:800;margin:4px 0 8px;line-height:1.3}
@@ -149,6 +150,15 @@ button{-webkit-user-select:none;user-select:none;touch-action:manipulation}
  .ov{bottom:auto;min-height:100%}.ov .box{max-height:none}.ov .scene{max-height:90px}.ov .por{width:60px;height:60px}.qstem{font-size:18px}.copt{font-size:16px}}
 @media(max-width:380px){.copts{grid-template-columns:1fr}}
 /* phone turned sideways: target + stage fill the short screen, buttons in a column beside the stage */
+/* desktop: title + levels on one row, score bar beside the stage, start card at the top of the stage, so Start is on the first screen (1440x900) */
+@media(min-width:1100px) and (min-height:501px){
+#practice:not(.quiz){display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);grid-template-areas:"title lv" "stage hud" "stage side";column-gap:14px;align-items:start}
+#practice:not(.quiz) .play{display:contents}
+#practice:not(.quiz)>.toprow{grid-area:title;align-self:center}#practice:not(.quiz)>.lvrow{grid-area:lv;margin:0;align-self:center}
+#practice:not(.quiz)>.hud{grid-area:hud;margin:0 0 10px}#practice:not(.quiz) .stagecol{grid-area:stage;margin:0}#practice:not(.quiz) .sidecol{grid-area:side}
+#practice:not(.quiz) .ov:not(.low){align-items:flex-start;padding-top:10px}}
+/* big screens and projectors: wider page, bigger stage and numbers */
+@media(min-width:1500px) and (min-height:501px){.app{max-width:1560px}#practice:not(.quiz){grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}.stagecol{max-width:none}}
 @media (orientation:landscape) and (max-height:500px){
  .app{padding-top:8px;padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
  .hero{padding:8px 14px}.subtitle{display:none}.logo{width:56px;flex-basis:56px}
@@ -174,7 +184,7 @@ button{-webkit-user-select:none;user-select:none;touch-action:manipulation}
  <p class="subtitle">Slice the measurements that match. Every mistake tells you why.</p>
  <div class="course" id="coursePick"></div>
 </div>
-<div class="logo" aria-hidden="true"><img src="assets/logo.webp" alt="" width="96" height="96" onerror="this.remove()"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="46" fill="#eaf5fd" stroke="#b8d4ea" stroke-width="3"/>
+<div class="logo" aria-hidden="true"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="46" fill="#eaf5fd" stroke="#b8d4ea" stroke-width="3"/>
  <g transform="rotate(-14 48 48)"><path d="M16 40h30l6 9-6 9H16l-5-9z" fill="#8fd8c8" stroke="#2f8a7a" stroke-width="2.5"/><text x="31" y="54" font-size="14" font-weight="900" text-anchor="middle" fill="#163a35" font-family="system-ui">0.0</text></g>
  <g transform="rotate(-14 48 48)"><path d="M52 44h28l5 9-5 9H52l-6-9z" fill="#ffd38f" stroke="#c08a2a" stroke-width="2.5"/><text x="66" y="58" font-size="14" font-weight="900" text-anchor="middle" fill="#4a3210" font-family="system-ui">45</text></g>
  <path d="M14 78 84 22" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".95"/><path d="M14 78 84 22" stroke="#4a9fd6" stroke-width="2" stroke-linecap="round"/></svg></div>
@@ -441,6 +451,7 @@ const BURST = {
       const a = measured(s1, null, pick([0.02, 1.1, 12, 105]), pick([0.9, 9.8, 95, 880])), b = measured(s2, null, pick([0.05, 1.1, 12]), pick([0.9, 9.8, 95]));
       const da = dec(a), db = dec(b), res = op === '×' ? dMul(da, db) : dDiv(da, db), na = nSF(N(a)), nb = nSF(N(b)), mn = Math.min(na, nb), mx = Math.max(na, nb);
       if (res.m === 0n) continue;
+      if (U[3]) { const v = op === '×' ? toNum(db) : toNum(res); if (v < U[3][0] || v > U[3][1]) continue; }
       const right = fmtD(res, mn, U[2]);
       const q = { kind: 'muldiv', ask: `${commas(a)} ${U[0]} ${op} ${commas(b)} ${U[1]} = ?`, askTxt: `${commas(a)} ${U[0]} ${op} ${commas(b)} ${U[1]}`, ins: [N(a, null, U[0]), N(b, null, U[1])], op, mn,
         right: { n: right, why: `${commas(a)} has ${sfW(na)} and ${commas(b)} has ${sfW(nb)}. For × and ÷ the answer keeps the FEWEST: ${sfW(mn)}, so <b>${nHTML(right)}</b>.` } };
@@ -490,8 +501,9 @@ const BURST = {
       const bq = finishBurst(q, traps); if (bq) return bq; }
     return null; }
 };
-const MUL_UNITS = [['cm', 'cm', 'cm²'], ['m', 'm', 'm²'], ['mL', 'g/mL', 'g'], ['L', 'mol/L', 'mol'], ['cm²', 'cm', 'cm³'], ['s', 'm/s', 'm']];
-const DIV_UNITS = [['g', 'mL', 'g/mL'], ['m', 's', 'm/s'], ['mol', 'L', 'mol/L'], ['g', 'cm³', 'g/cm³'], ['cm', 's', 'cm/s'], ['g', 'mol', 'g/mol']];
+/* 4th item: believable range [lo, hi] (for ×, the second number; for ÷, the answer): densities 0.6–20 g/mL, molarity 0.01–18 M, molar mass 2–400 g/mol */
+const MUL_UNITS = [['cm', 'cm', 'cm²'], ['m', 'm', 'm²'], ['mL', 'g/mL', 'g', [0.6, 20]], ['L', 'mol/L', 'mol', [0.01, 18]], ['cm²', 'cm', 'cm³'], ['s', 'm/s', 'm']];
+const DIV_UNITS = [['g', 'mL', 'g/mL', [0.6, 20]], ['m', 's', 'm/s'], ['mol', 'L', 'mol/L', [0.01, 18]], ['g', 'cm³', 'g/cm³', [0.5, 20]], ['cm', 's', 'cm/s'], ['g', 'mol', 'g/mol', [2, 400]]];
 // instruments (marks match the CHEM 3A lab manual's recording rules: one digit past the smallest marks)
 const INST = {
   ruler: { name: 'ruler', what: 'end of the bar', unit: 'cm', minor: '0.1', label: 10, dp: 2, lo: 11, hi: 98, orient: 'h' },
@@ -577,7 +589,7 @@ function skillQ(kind, course, slip) { const def = { zk: ZK_WHOLE, sci: 0.3, whol
       const ch = [Object.assign(right, { ok: true })], seen = new Set([nKey(right.n)]);
       for (let k = 0; k < 40 && ch.length < 4; k++) { const it = STREAM[kind].item(def, T, k < 25 ? 'trap' : 'other'); if (it && !seen.has(nKey(it.n))) { seen.add(nKey(it.n)); ch.push(it); } }
       if (ch.length < 4) continue; if (slip && !ch.some(c => c.slip === slip) && t < 30) continue;
-      return { kind, T, stem: `Which one has ${T.kind === 'count' ? 'exactly <b>' + T.label + '</b>' : T.kind === 'exact' ? 'an <b>' + T.want + '</b> value' : 'its estimated digit in the <b>' + PLACE[T.p] + '</b> place'}?`, choices: shuffle(ch) }; }
+      return { kind, T, stem: `Which one has ${T.kind === 'count' ? 'exactly <b>' + T.label + '</b>' : T.kind === 'exact' ? (T.want === 'exact' ? 'an' : 'a') + ' <b>' + T.want + '</b> value' : 'its estimated digit in the <b>' + PLACE[T.p] + '</b> place'}?`, choices: shuffle(ch) }; }
     const q = BURST[kind](def, course); if (!q || q.traps.length < 3) continue; if (slip && !q.traps.some(x => x.slip === slip) && t < 30) continue;
     return Object.assign(q, { stem: q.ask, choices: shuffle([Object.assign({ ok: true }, q.right), ...q.traps.map(x => Object.assign({ ok: false }, x))]) }); }
   return null; }
@@ -592,7 +604,9 @@ const GAME_ID='sigfigslice',GAME_NAME='Sig Fig Slice!',GAME_ICON='✂️',GAME_K
 const COURSES=['3A','1A'];
 const PLAYLIST='PLEaxsqCAZKoCKsxdsJLMbZTqSuBQF2z2f';
 /* painted art (ART-BRIEF.md): each picture removes itself if it is not there yet */
-const ART=(n,cls,alt)=>`<img src="assets/${n}.webp" class="${cls||''}" alt="${alt||''}" onerror="this.remove()">`;
+/* pictures listed in ART-BRIEF.md: add a name to ART_OK once its file is in assets/ (no 404s before then) */
+const ART_OK=new Set([]);
+const ART=(n,cls,alt)=>ART_OK.has(n)?`<img src="assets/${n}.webp" class="${cls||''}" alt="${alt||''}" onerror="this.remove()">`:'';
 const MODES=[{id:'learn',title:'Slice School',short:'8 short lessons, no limit',icon:'🎓',mb:'#e7f6e9',ma:'#7caf86',group:'Learn'},
  {id:'levels',title:'Slice Levels',short:LEVELS.length+' levels, 3 stars each',icon:'✂️',mb:'#fff1d6',ma:'#d9a441',group:'Practice'},
  {id:'rush',title:'Slice Rush',short:'Everything mixed, 3 lives, speeds up',icon:'⚡',mb:'#fde8ec',ma:'#d97a8f',group:'Test yourself'},
@@ -662,13 +676,13 @@ const SHORT=matchMedia('(orientation:landscape) and (max-height:500px)');
 function sizeStage(force){const w=Math.round($('stagewrap').clientWidth||340),vh=(window.visualViewport&&visualViewport.height)||innerHeight;
  const phone=innerWidth<700;let h;
  if(SHORT.matches){const tg=$('target').offsetHeight||58;h=Math.max(200,Math.round(vh-tg-16))} /* sideways phone: target + stage = one screen */
- else{h=phone?Math.min(w*1.28,vh*0.62):Math.min(w*0.86,560);h=Math.max(330,Math.round(h))}
+ else{h=phone?Math.min(w*1.28,vh*0.62):Math.min(w*0.86,Math.max(560,Math.round(vh*0.62)));h=Math.max(330,Math.round(h))}
  /* while playing in portrait, ignore small height jitter from Safari's toolbar; width or orientation changes always re-measure */
  if(!force&&G.run&&w===CW&&Math.abs(h-CH)<60)return;
  DPR=Math.min(2,window.devicePixelRatio||1);if(w===CW&&h===CH)return;
  /* keep flying numbers where they were, in proportion */
  if(CW&&CH)for(const o of G.objs){o.x*=w/CW;o.y*=h/CH;o.vx*=w/CW;o.vy*=h/CH;o.g*=h/CH}
- CW=w;CH=h;cv.width=w*DPR;cv.height=h*DPR;cv.style.height=h+'px';ctx.setTransform(DPR,0,0,DPR,0,0);FS=CW<420?17:CW<520?19:21;draw()}
+ CW=w;CH=h;cv.width=w*DPR;cv.height=h*DPR;cv.style.height=h+'px';ctx.setTransform(DPR,0,0,DPR,0,0);FS=CW<420?17:CW<520?19:CW<640?21:24;draw()}
 let FS=19;
 const G={run:false,frozen:false,paused:false,def:null,objs:[],parts:[],trail:[],queue:[],w:null,wn:0,score:0,combo:0,right:0,mist:0,lives:3,spawnT:0,next:0,hint:false,last:0,label:0,ended:false,floats:[]};
 const speed=()=>{const d=G.def;let s=d.rush?Math.min(2.7,1.2+G.right*0.035):d.sp||1;if(d.learn)s*=0.78;if(ui.slow)s*=0.7;return s};
@@ -870,7 +884,7 @@ function quizPick(i,b){const q=Q.list[Q.i],c=q.choices[i];if(b.disabled)return;
  if(!q.miss){Q.score++;xp(5);track({topic:KIND[q.kind].t,correct:true});if(q.again){const k=q.mk||J.mist.find(m=>m.kind===q.kind);if(k){J.mist=J.mist.filter(m=>m!==k);J.fixed++}}}
  Q.res.push({q,ok:!q.miss});saveJ();const last=Q.i===Q.list.length-1;
  $('qfb').innerHTML=`<div class="why good">✅ ${q.miss?'':'<b>+1</b> '}${c.why}</div><button type="button" class="dd-btn dd-wide" id="qNext">${last?'See your score →':'Next question →'}</button>`;
- $('qNext').onclick=()=>{if(last)quizEnd();else{Q.i++;quizShow()}};if(window.ddView)ddView.reveal($('qNext'),{keep:$('ovT')});setTimeout(()=>$('qNext').focus({preventScroll:true}),60)}
+ $('qNext').onclick=()=>{if(last)quizEnd();else{Q.i++;quizShow()}};if(window.ddView)ddView.reveal($('qNext'),{keep:$('ovT')});setTimeout(()=>{const b=$('qNext');if(b)b.focus({preventScroll:true})},60)}
 const STUDY={count:['Zero Zone','zeromix'],exact:['Count or Measure?','exact'],place:['Guess the Last Digit','place'],round:['Round House','round'],muldiv:['Times Trouble','muldiv'],addsub:['Line Up the Points','addsub'],read:['Meniscus Mesa','glass'],prefix:['Prefix Pass','prefix']};
 function quizEnd(){const N=Q.list.length,sc=Q.score;if(!Q.fix)J.check=Math.max(J.check,sc);saveJ();badgeCheck();if(sc>=N-1){if(window.ddParty)try{ddParty.big()}catch(e){}confetti()}
  const missK=[...new Set(Q.res.filter(r=>!r.ok).map(r=>r.q.kind))];

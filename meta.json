@@ -27,7 +27,7 @@
     "skill check",
     "spaced review"
   ],
-  "version": "1.0",
+  "version": "1.0.3",
   "status": "working",
   "provides": [
     {
